@@ -69,6 +69,7 @@ namespace RaylibUI
                 ReportGameState(loadedGame.Game);
                 StartZoomSweep();
                 StartWindowChurn();
+                StartTextureChurn();
                 return true;
             }
 
@@ -242,6 +243,10 @@ namespace RaylibUI
                         replaceNumbers: new List<int> { 42, 120, 7 });
                 }
             }
+
+            // The texture churn runs after everything else the autostart has to
+            // set up, so its cycles see the game the harness actually plays.
+            StartTextureChurn();
 
             return true;
         }
@@ -419,6 +424,71 @@ namespace RaylibUI
             }
 
             Schedule(churn, TimeSpan.FromSeconds(3), Step);
+        }
+
+        /// <summary>
+        /// Opens and closes every window the game paints for itself - the city
+        /// window, the Civilopedia, a dialog - and recomposes the map N times when
+        /// RHYCIV_TEST_TEXTURE_CHURN=N is set, printing a marker after each cycle.
+        /// <para>
+        /// The point is raylib's own transcript: it reports every texture it loads
+        /// and unloads, so counting those lines across cycles shows whether a
+        /// window gives its textures back on the way out. A cycle that loads more
+        /// than it unloads is a leak, and the crash hunt #203 is exactly that -
+        /// thousands of reloads with a few hundred never returned, until the driver
+        /// ran out of memory.
+        /// </para>
+        /// </summary>
+        private void StartTextureChurn()
+        {
+            if (!int.TryParse(Environment.GetEnvironmentVariable("RHYCIV_TEST_TEXTURE_CHURN"), out var cycles)
+                || cycles <= 0)
+            {
+                return;
+            }
+
+            const string textureChurn = "TEXTURE_CHURN";
+            var cycle = 0;
+
+            void Step()
+            {
+                if (_activeScreen is not RunGame.GameScreen screen || cycle >= cycles)
+                {
+                    return;
+                }
+
+                cycle++;
+
+                if (screen.Game.GetPlayerCiv.Cities.Count > 0)
+                {
+                    var cityWindow = screen.ShowCityWindow(screen.Game.GetPlayerCiv.Cities[0]);
+                    screen.CloseDialog(cityWindow);
+                }
+
+                var pedia = new RunGame.GameControls.Civilopedia.CivilopediaWindow(screen,
+                    new Model.Controls.Civilopedia.CivilopediaEntry(Model.Controls.CivilopediaInfoType.Advances,
+                        Model.Controls.CivilopediaWindowType.Info, 0));
+                screen.ShowDialog(pedia, stack: true);
+                screen.CloseDialog(pedia);
+
+                var taxRates = new RunGame.GameControls.TaxRateWindow(screen);
+                screen.ShowDialog(taxRates, stack: true);
+                screen.CloseDialog(taxRates);
+
+                // Recompose the whole map view from scratch, which is the single
+                // biggest texture the game makes for itself: the zoom in and back
+                // out runs the same GetDefaultView path a pan does.
+                var zoom = screen.Zoom;
+                screen.TriggerMapEvent(new RhyCiv.Engine.Events.MapEventArgs(
+                    RhyCiv.Engine.Enums.MapEventType.ZoomChange) { Zoom = Math.Min(zoom + 1, RunGame.GameScreen.MaximumZoom) });
+                screen.TriggerMapEvent(new RhyCiv.Engine.Events.MapEventArgs(
+                    RhyCiv.Engine.Enums.MapEventType.ZoomChange) { Zoom = zoom });
+
+                Console.WriteLine($"texture-churn: cycle {cycle}");
+                Schedule(textureChurn, TimeSpan.FromMilliseconds(100), Step);
+            }
+
+            Schedule(textureChurn, TimeSpan.FromSeconds(2), Step);
         }
 
         /// <summary>
