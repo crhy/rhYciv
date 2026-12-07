@@ -51,6 +51,9 @@ echo "Checking the mountain Gold special is the painted cutout, not the flat dis
 echo "Checking that the flag and city art carries its alpha mask..."
 "$python_cmd" scripts/test_flag_city_alpha.py
 
+echo "Checking the rounded corner-disc shore masks and land masks..."
+"$python_cmd" scripts/test_corner_disc_masks.py
+
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln
 
