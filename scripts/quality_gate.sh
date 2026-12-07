@@ -54,6 +54,9 @@ echo "Checking that the flag and city art carries its alpha mask..."
 echo "Checking the rounded corner-disc shore masks and land masks..."
 "$python_cmd" scripts/test_corner_disc_masks.py
 
+echo "Checking that the coast tiles join across shared edges and cut their shallows (#155)..."
+"$python_cmd" scripts/test_coast_edge_join_shallows.py
+
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln
 
