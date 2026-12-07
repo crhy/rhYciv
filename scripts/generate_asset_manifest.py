@@ -128,6 +128,10 @@ def attribution(relative: str) -> tuple[str, str, str, str, str]:
             # The settler unit is a family drawn by its own deterministic
             # generator (rhYciv#200), not the general custom-texture importer.
             generator = "scripts/generate_settler_family_art.py"
+        elif "/Cities/" in f"/{relative}" and "/city_splash_" in f"/{relative}":
+            # The founding-popup splashes (#176) are cut from the rhYcivtextures city
+            # paintings by their own script, not the general texture cleaner.
+            generator = "scripts/build_founding_splashes.py"
         elif "/Units/" in f"/{relative}" or "/Cities/" in f"/{relative}" or "/Flags/" in f"/{relative}" or "/Overlays/" in f"/{relative}":
             generator = "scripts/prepare_custom_textures.py"
         elif "/Terrain/Specials/" in f"/{relative}":
