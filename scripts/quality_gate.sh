@@ -78,4 +78,7 @@ echo "Building solution..."
 echo "Running tests..."
 "$dotnet_cmd" test rhYciv.sln --no-build
 
+echo "Checking that every window and map redraw hands its textures back..."
+"$python_cmd" scripts/texture_leak_check.py
+
 echo "Quality gate passed."

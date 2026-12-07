@@ -85,6 +85,13 @@ public class CivilopediaWindow : BaseDialog
     {
         _ctrlHistory.Add(_pedia.Clone());
 
+        // Turning a page throws away the last page's buttons; they painted
+        // their backgrounds for themselves, so ask for them back first.
+        foreach (var control in Controls)
+        {
+            control.ReleaseTextures();
+        }
+
         Controls.Clear();
         
         var props = _active.GetCivilopediaProperties(_pedia);
