@@ -48,6 +48,9 @@ echo "Checking that the build version and the AppStream version agree..."
 echo "Checking the mountain Gold special is the painted cutout, not the flat disc (#150)..."
 "$python_cmd" scripts/test_gold_icon_cutout.py
 
+echo "Checking that the flag and city art carries its alpha mask..."
+"$python_cmd" scripts/test_flag_city_alpha.py
+
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln
 
