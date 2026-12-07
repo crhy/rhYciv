@@ -696,11 +696,19 @@ public static class DiplomacyFunctions
     /// Whether each of these two holds at least one advance the other lacks, which
     /// is what makes an exchange worth putting on the menu at all.
     /// </summary>
-    private static bool EachHoldsSomethingTheOtherLacks(IGame game, Civilization a, Civilization b) =>
-        game.Rules.Advances.Any(advance =>
+    private static bool EachHoldsSomethingTheOtherLacks(IGame game, Civilization a, Civilization b)
+    {
+        var advances = game.Rules?.Advances;
+        if (advances == null)
+        {
+            return false;
+        }
+
+        return advances.Any(advance =>
             AdvanceFunctions.HasTech(a, advance.Index) && !AdvanceFunctions.HasTech(b, advance.Index)) &&
-        game.Rules.Advances.Any(advance =>
+        advances.Any(advance =>
             AdvanceFunctions.HasTech(b, advance.Index) && !AdvanceFunctions.HasTech(a, advance.Index));
+    }
 
     /// <summary>
     /// The mutual trade Civ II's parley asks for: each court takes what the other
