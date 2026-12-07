@@ -60,6 +60,9 @@ echo "Checking that the coast tiles join across shared edges and cut their shall
 echo "Checking that the river art joins across tile edges..."
 "$python_cmd" scripts/test_river_edge_join_strips.py
 
+echo "Checking the river gauges deepen and the mouths carry the channel..."
+"$python_cmd" scripts/test_river_gauges_mouths.py
+
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln
 
