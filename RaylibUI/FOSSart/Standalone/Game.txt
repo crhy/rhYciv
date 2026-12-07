@@ -321,6 +321,14 @@ Our %STRING0 await your direction.
 @button=Ok
 @button=Cancel
 Which city?
+@SAVEOVERWRITE
+@title=Overwrite the Chronicle?
+@width=360
+@button=Ok
+@button=Cancel
+%STRING0 already holds a saved game.
+^Ok replaces it with the game as it stands now.
+^Cancel keeps that chronicle and lets you choose another name.
 @SAVEOK
 @title=Game Saved
 @width=360
@@ -366,6 +374,8 @@ Enter closest city screen
 Global warming
 Cheat menu
 Editor menu
+Use a bought unit right away
+Give nearby units their orders together
 Map overlay notifications
 Show the tutorial advice again
 @MESSAGEOPTIONS
@@ -1124,6 +1134,12 @@ The %STRING0 have declared war. Their armies are already moving; whatever was ag
 @button=Ok
 The %STRING0 accept what was sent and will remember it. Goodwill is not a treaty, but treaties are easier to reach with those who have it.
 
+@EXCHANGEDONE
+@title=Knowledge Is Shared
+@width=420
+@button=Ok
+The %STRING0 have taken what you knew and given you what they knew. Neither court parts with less than it came in with, and each has read the other's mind a little further; a court that has been taught by you is slower to be turned against you.
+
 @DIPLOMACY
 @title=Diplomacy
 @width=360
@@ -1167,6 +1183,17 @@ Very well, we shall share what we know of the geography. The %STRING0 have taken
 @width=420
 @button=Ok
 We have no interest in sharing maps at this time. The %STRING0 keep their picture of the world to themselves; the audience goes on, and another arrangement may still be reached.
+
+@DIPLOMACYEXCHANGE
+@title=An Exchange of Knowledge
+@width=520
+@button=Ok
+@button=Never Mind
+Knowledge passes both ways at once, and a gift is not the same thing: nothing is given up to be had. The %STRING0 would take these from you:
+^%STRING1
+And you would take these from them:
+^%STRING2
+This is raised only where both courts stand to gain, so both have something to give. Place the trade before them, or leave it.
 
 @EMISSARYFORCE
 @title=An Audience Is Demanded

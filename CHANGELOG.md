@@ -25,6 +25,55 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   and Roving Bands, three on Restless Tribes and Raging Hordes) is now pinned
   by a regression test, so the lone-warrior regression cannot come back.
 
+### Happiness
+
+- The five happiness passes can now be read one at a time. `AnalyzeHappiness`
+  returns the counts after base mood, luxuries, improvements, government and
+  wonders, each row naming what moved it — "Colosseum -4 (Electronics)",
+  "martial law: 3 units x1 (Despotism) -3", "Temple -4 (Mysticism) x2 (Oracle)"
+  — and its last row is always the split the game itself uses, so a breakdown
+  cannot drift from the number behind civil disorder (#131). Tests pin those
+  rows for a city in actual disorder, for one to four garrisoned combat units
+  under Despotism, Monarchy and Communism, for the same city at two luxury rates,
+  at three difficulty levels, for a twelve-city empire under Despotism and
+  Communism, and for Temple, Cathedral, Colosseum and Shakespeare's Theatre.
+  The three-row panel in the RaylibUI city screen, and Civ II's own figures for
+  every city but Kells', are still open.
+
+### Art
+
+- Every dialog and the city screen now sit on painted slate instead of a flat
+  colour with a stripe every 26 px: `panel.jpg`, `city_land.jpg`, `city_river.jpg`
+  and `city_ocean.jpg` are cut from the repo's own `stonetexture.png`, each held
+  at the colour it had so land, river and ocean stay distinguishable, and
+  `scripts/check_background_art.py` fails the gate if a flat placeholder comes
+  back (#3).
+
+### Interface
+
+- The city window is laid out in its own coordinates instead of against Civ II's
+  640x421 "city" sheet, which the standalone art set does not ship. Nothing sits
+  outside the window, no heading lands on top of another heading or on top of the
+  body of the box it names, and the panels are pairwise clear — so "Citizens",
+  "Resource Map", "Units Supported", "Units Present" and the orange "Supplies"/"Demands"
+  pair no longer overlap each other or the tile map (#45).
+
+### Rules
+
+- Ticking "Give nearby units their orders together" in Advanced Settings makes
+  the game finish the area the player is working on before it offers a unit
+  anywhere else, instead of jumping to whichever unit happens to come first in
+  the list. Off by default, so the order Civ II asks in is untouched unless the
+  player asks (#170).
+
+### Saving and loading
+
+- The Save Game dialog asks before it replaces a save. A name already holding a
+  game raised "Overwrite the Chronicle?" with Ok and Cancel: Ok writes, Cancel
+  leaves the old save untouched and lets another name be chosen. Closes the
+  "Prompt before overwriting an existing save" criterion of #10; the other four
+  criteria on that issue remain open.
+
 ### Stability
 
 - A barbarian raider is refused a target it is not allowed to attack — a ship at
@@ -33,6 +82,80 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   instead of putting the same question to the same square forever. The loop never
   came back, which stopped a whole test run from printing a result about one run
   in five.
+- A ruleset a mod has truncated, reordered or mistyped now fails with an error naming
+  the file, the section and the line — `RULES.txt section ORDERS, line 412: expected
+  at least 2 comma-separated fields, found 1 ("Halt")` — instead of an
+  `IndexOutOfRangeException` or a `FormatException` some time after startup, with no
+  hint of which file or line to fix (#67).
+
+### Diplomacy
+
+- The parley now offers "Exchange Knowledge" beside "We Offer a Gift": a mutual
+  trade in which each court takes what the other knows and gives nothing up, offered
+  only where both sides hold an advance the other lacks. A computer civilisation
+  refuses one whose court is colder than Uncooperative. The one-way gift of knowledge
+  is unchanged, and exchanging world maps is still missing (#201).
+
+### Movement
+
+- A unit standing in a city may leave it for any empty tile, however close the
+  nearest enemy is. Zones of control hold the square a unit arrives on, not the
+  city square it came from, so the city exit is now offered by the move list,
+  the move itself and Go To alike. This is ordinary Civ II play, so it is not
+  behind an Advanced Settings checkbox. (#159)
+
+### Rules
+
+- Super Highways now do what Civ II's says they do: a city holding them takes
+  50% more trade from the worked tiles that carry a road. The rule lives in the
+  tile-yield path (`TileResourceExtensions.GetTrade`), so the worked-window tile
+  map and the city's totals move together (#28).
+
+### Rules
+
+- Ticking "Use a bought unit right away" in Advanced Settings lets a unit bought
+  through diplomacy be moved in the same turn it was bought. Unticked, Civ II's
+  rule stands and the bought unit's turn is already over (#196).
+
+### Scripting
+
+- A scenario script can wake a unit up: `unit:activate()` clears its orders and its
+  spent moves, and for a unit the player owns that still has movement left it selects
+  it on the map, exactly as the turn cycle does. Dead units, and units owned by a
+  computer player or the barbarians, are not selected (#11).
+
+### Research
+
+- A civilisation's research cost is now measured against the strongest living
+  civilisation, not against whichever civilisation happened to carry the same number
+  as its power rank, so the price of the next advance no longer depends on an
+  unrelated tribe's progress (#9).
+
+### Fixed
+
+- When a city's defences are what turn an attack back -- fighters scrambling from it,
+  its SAM batteries, its SDI defence, its coastal guns -- the player is now told which
+  one did it, instead of watching a stack that ought to have died sit there in silence
+  (part of #8).
+
+### Rules
+
+- Air units can now be airlifted between cities that have Airbases, one unit into
+  a city per turn; the Airlift order takes the destination city as the next click
+  (#50).
+
+### Rules
+
+- A barbarian that turns up on its own with an enemy in reach now backs away
+  from that enemy instead of walking into it; barbarians that have company still
+  gather into a horde as before (#7).
+
+### Map
+
+- A resource special on grassland is painted over the grass shield instead of
+  never being drawn at all (#178). The shield and the special were an if/else
+  pair, so the bison and the rest of the grazing markers were invisible on the
+  terrain that carries them.
 
 ### Rules
 

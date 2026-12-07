@@ -29,6 +29,9 @@ public class MockPlayer : IPlayer
     public BlockedReason LastBlockedReason { get; private set; }
     public Unit? LastBlockedBy { get; private set; }
 
+    public bool CombatCalled { get; private set; }
+    public CombatEventArgs? LastCombat { get; private set; }
+
     public void CivilDisorder(City city)
     {
     }
@@ -198,6 +201,8 @@ public class MockPlayer : IPlayer
 
     public void CombatHappened(CombatEventArgs combatEventArgs)
     {
+        CombatCalled = true;
+        LastCombat = combatEventArgs;
     }
 
     public void MoveBlocked(Unit unit, BlockedReason blockedReason, Unit? causedBy = null)
