@@ -39,6 +39,9 @@ echo "Checking that the map-marker cutouts are present and fresh..."
 echo "Checking the settler art is a family, not a warrior clone..."
 "$python_cmd" scripts/test_settler_family_art.py
 
+echo "Checking that the painted special-resource markers are present and keyed..."
+"$python_cmd" scripts/test_special_markers.py
+
 echo "Verifying Civilopedia text..."
 "$python_cmd" scripts/build_civilopedia_text.py --check
 
