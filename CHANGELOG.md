@@ -19,6 +19,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   the two have met, what each side knows that the other does not, and what it would
   be worth putting to them — in one dialog instead of one line per negotiation (#174).
 
+### Fixed
+
+- The goody-hut barbarian horde's size (#161: always a pair on Villages Only
+  and Roving Bands, three on Restless Tribes and Raging Hordes) is now pinned
+  by a regression test, so the lone-warrior regression cannot come back.
+
 ### Stability
 
 - A barbarian raider is refused a target it is not allowed to attack — a ship at
