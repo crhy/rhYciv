@@ -5,6 +5,7 @@ using Model;
 using Model.Controls;
 using Model.Images;
 using Model.Input;
+using RaylibUI.Initialization;
 
 namespace RaylibUI.RunGame.Commands;
 
@@ -42,13 +43,14 @@ public class AdvancedSettings(GameScreen gameScreen) : IGameCommand
             [
                 Settings.GlobalWarmingEnabled, Settings.CheatMenuEnabled, Settings.EditorMenuEnabled,
                 Settings.BoughtUnitsMoveAtOnce, Settings.NearbyUnitsFirstEnabled,
-                Settings.MapOverlayNotificationsEnabled, false
+                Settings.MapOverlayNotificationsEnabled, false,
+                Settings.InterfaceFont == InterfaceFontStyle.Classic
             ]);
     }
 
     private void DialogClick(string button, int _, IList<bool>? checkboxes, IDictionary<string, string>? _2)
     {
-        if (button != Labels.Ok || checkboxes is not { Count: >= 7 })
+        if (button != Labels.Ok || checkboxes is not { Count: >= 8 })
         {
             return;
         }
@@ -66,6 +68,19 @@ public class AdvancedSettings(GameScreen gameScreen) : IGameCommand
 
         Settings.SetAdvancedSettings(checkboxes[0], checkboxes[1], checkboxes[2],
             checkboxes[3], checkboxes[4], checkboxes[5]);
+
+        var classicSerif = checkboxes[7];
+        var fontChanged = Settings.InterfaceFont == InterfaceFontStyle.Classic != classicSerif;
+
+        Settings.SetInterfaceFont(classicSerif ? InterfaceFontStyle.Classic : InterfaceFontStyle.Sans);
+
+        if (fontChanged)
+        {
+            // Re-bake the atlases for the newly chosen typeface; the interface reads
+            // the same font slots, so the next frame picks up the swap without
+            // rebuilding any window.
+            Helpers.LoadFonts();
+        }
 
         if (menusChanged)
         {

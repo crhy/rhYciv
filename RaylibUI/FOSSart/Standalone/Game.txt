@@ -378,6 +378,7 @@ Use a bought unit right away
 Give nearby units their orders together
 Map overlay notifications
 Show the tutorial advice again
+Classic serif interface font
 @MESSAGEOPTIONS
 @title=City Report Options
 @width=380

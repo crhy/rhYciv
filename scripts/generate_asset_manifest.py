@@ -82,6 +82,28 @@ def attribution(relative: str) -> tuple[str, str, str, str, str]:
             "project-original Civilopedia art listed in this manifest",
             "scripts/build_foss_icons.sh",
         )
+    if relative in {
+        "RaylibUI/FOSSart/Terrain/Specials/hills_1.png",
+        "RaylibUI/FOSSart/Terrain/Specials/mountains_2.png",
+        "RaylibUI/FOSSart/Terrain/Specials/glacier_1.png",
+        "RaylibUI/FOSSart/Terrain/Specials/swamp_2.png",
+    }:
+        # Painted for issue crhy/rhYciv#18 and keyed from project-original
+        # source art by its script: coal from Other/a-coal-mine-from-above.jpg,
+        # iron from the Other iron-mine painting, ivory from Other/ivory.jpg,
+        # and the oil slick from the ~/rhYcivtextures oil-slick alt painting --
+        # all keyed the way #150 keyed mountains_1 out of Other/gold.jpg.
+        return (
+            "generated-project-art",
+            "crhy and rhYciv contributors",
+            "GPL-3.0-only",
+            "inputs RaylibUI/FOSSart/Other/a-coal-mine-from-above.jpg (hills_1), "
+            "RaylibUI/FOSSart/Other/looking-down-on-an-iron-mine-in-the-side-of-a-"
+            "snowy-mountain-peak-766986932.jpg (mountains_2), "
+            "RaylibUI/FOSSart/Other/ivory.jpg (glacier_1), "
+            "~/rhYcivtextures/terrain/alts/oil_slick.png (swamp_2)",
+            "scripts/generate_special_cutouts.py",
+        )
     if relative.startswith("RaylibUI/FOSSart/"):
         generator = "none"
         if "/People/" in f"/{relative}":
@@ -102,6 +124,10 @@ def attribution(relative: str) -> tuple[str, str, str, str, str]:
                 for n in (1, 2, 3)):
             # Mirrored and patchworked from each terrain's own painting.
             generator = "scripts/prepare_terrain_variants.py"
+        elif relative.endswith("/Units/settlers.png"):
+            # The settler unit is a family drawn by its own deterministic
+            # generator (rhYciv#200), not the general custom-texture importer.
+            generator = "scripts/generate_settler_family_art.py"
         elif "/Cities/" in f"/{relative}" and "/city_splash_" in f"/{relative}":
             # The founding-popup splashes (#176) are cut from the rhYcivtextures city
             # paintings by their own script, not the general texture cleaner.

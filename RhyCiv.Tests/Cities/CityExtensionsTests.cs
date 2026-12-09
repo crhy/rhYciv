@@ -508,12 +508,14 @@ public class CityExtensionsTests
     //  Waste has never been set beside Civ II's figure on any position under any
     //  government, and it shares ComputeDistanceFactor with corruption, whose
     //  distance term #127 shows is about three times too large. Civ II is not on
-    //  this machine, so nothing is corrected here: what lands is the table this
-    //  game produces today, in the same shape RHYCIV_REPORT prints beside
-    //  "shields", "support", "waste" and "production" (RaylibUI/Main.AutoStart.cs)
-    //  and that can be put next to a Civ II city screen. A later change to the
-    //  shared distance factor then shows up as a diff in these tests instead of a
-    //  silent change in the numbers a player is shown.
+    //  this machine, so what lands is the table this game produces today -- since
+    //  rhYciv#6 that is the sourced TenTen table (Apolyton 62524), keyed by
+    //  government rather than by the ruleset index -- in the same shape
+    //  RHYCIV_REPORT prints beside "shields", "support", "waste" and "production"
+    //  (RaylibUI/Main.AutoStart.cs) and that can be put next to a Civ II city
+    //  screen. A later change to the shared distance factor then shows up as a
+    //  diff in these tests instead of a silent change in the numbers a player is
+    //  shown.
     //
     //  One city in every case, on a map whose ScaleFactor is 1.0 so a government's
     //  Distance is already the effective distance factor:
@@ -532,17 +534,18 @@ public class CityExtensionsTests
     //
     //    government          waste   corruption
     //    Anarchy (0)            60      59
-    //    Despotism (1)          30      47
+    //    Despotism (1)          48      47
     //    Monarchy (2)           20      39
-    //    Communism (3)          15      33
-    //    Fundamentalism (4)     12      29
-    //    Republic (5)           10      26
-    //    Democracy (6)           8      23
+    //    Communism (3)           0       0
+    //    Fundamentalism (4)      0       0
+    //    Republic (5)           10      29
+    //    Democracy (6)           0       0
     //
-    //  which is 15 / (4 + gov * 4) applied to the shields base and 15 / (4 + gov)
-    //  to the trade base, each floored once at the end. The corruption factor falls
-    //  far more slowly than the waste factor, so from Despotism on this game pays a
-    //  city more for corruption than for waste.
+    //  which is 15 / 4 (Anarchy), 15 / 5 (Despotism), 15 / 6 corruption and
+    //  15 / 12 waste (Monarchy), 15 / 8 corruption and 15 / 24 waste (Republic)
+    //  applied to the 99-trade and 100-shield bases, each floored once at the
+    //  end; Communism, Fundamentalism and Democracy pay nothing under the
+    //  sourced table.
     // -----------------------------------------------------------------------
 
     private (Mock<IGame> game, Rules rules, Civilization civ, City city) WasteFixture(int distance)
@@ -619,7 +622,7 @@ public class CityExtensionsTests
             waste.Add(city.Waste);
         }
 
-        Assert.Equal(new[] { 60, 30, 20, 15, 12, 10, 8 }, waste);
+        Assert.Equal(new[] { 60, 48, 20, 0, 0, 10, 0 }, waste);
 
         // The fixture overrides the shipped ruleset's own Distance values, which
         // are 0 for Communism (Cosmic.CommunismEquivalentPalaceDistance) and for
@@ -650,7 +653,7 @@ public class CityExtensionsTests
             corruption.Add(city.Corruption);
         }
 
-        Assert.Equal(new[] { 59, 47, 39, 33, 29, 26, 23 }, corruption);
+        Assert.Equal(new[] { 59, 47, 39, 0, 0, 29, 0 }, corruption);
     }
 
     [Fact]
@@ -666,7 +669,7 @@ public class CityExtensionsTests
             wasteByDistance.Add(city.Waste);
         }
 
-        // Rises every step up to the clamp: 1, 3, 5 ... 28 for distances 1..15.
+        // Rises every step up to the clamp: 3, 6, 9 ... 45 for distances 1..15.
         for (var distance = 1; distance < 16; distance++)
         {
             Assert.True(wasteByDistance[distance] > wasteByDistance[distance - 1],
@@ -675,23 +678,24 @@ public class CityExtensionsTests
         }
 
         // Math.Min(16, distance) in CityExtensions flattens everything from 16 on:
-        // 16 * 15 / (4 + 1 * 4) = 30, and distances 17..24 pay exactly that.
-        Assert.Equal(30, wasteByDistance[15]);
+        // 100 * 16 * (15 / 5) / 100 = 48 for Despotism, and distances 17..24 pay
+        // exactly that.
+        Assert.Equal(48, wasteByDistance[15]);
         for (var distance = 17; distance <= 24; distance++)
         {
             Assert.Equal(wasteByDistance[15], wasteByDistance[distance - 1]);
         }
 
         // Every distance above came from the fixed branch, where the government
-        // carries a Distance. The branch #127 suspects is the other one: a government
-        // whose Distance is -1 -- Anarchy, Despotism, Monarchy, Fundamentalism and
-        // Republic in the shipped ruleset -- measures the city from its owner's palace
-        // and then multiplies by Map.ScaleFactor. Pinned as well, so a change to that
-        // measurement or to the scale factor lands as a diff rather than a quiet move
-        // in what the player is shown: a palace three rows away on this flat map
-        // measures 0^2 + 3^2 = 9 today (Utilities.DistanceTo squares the Euclidean
-        // distance when the map is flat, which is #127's "roughly three times too
-        // large"), and 9 is the distance both figures are read from.
+        // carries a Distance. The other one is a government whose Distance is -1
+        // -- Anarchy, Despotism, Monarchy, Fundamentalism and Republic in the
+        // shipped ruleset -- which measures the city from its owner's palace.
+        // Pinned as well, so a change to that measurement lands as a diff rather
+        // than a quiet move in what the player is shown: since rhYciv#127
+        // Utilities.DistanceTo is the true Euclidean distance on a flat map (it
+        // used to return the square, #127's "roughly three times too large"), a
+        // palace three rows away measures 3, ComputeDistanceFactor halves it to
+        // 1.5, and 1.5 is the distance both figures are read from.
         var palace = new City { Owner = civ, Location = city.Location.Map.Tile[10, 7], Size = 1 };
         palace.Location.CityHere = palace;
         palace.AddImprovement(new Improvement { Type = 1, Effects = { [Effects.Capital] = 0 } });
@@ -700,10 +704,10 @@ public class CityExtensionsTests
         rules.Governments[1].Distance = -1;
         city.CalculateOutput(1, game.Object);
 
-        // waste 100 * min(16, 9) * 15/20 / 100 = 16.875 -> 16
-        // corruption 99 * min(32, 9) * 15/5 / 100 = 26.73 -> 26
-        Assert.Equal(16, city.Waste);
-        Assert.Equal(26, city.Corruption);
+        // waste 100 * min(16, 1.5) * 15/5 / 100 = 4.5 -> 4
+        // corruption 99 * min(32, 1.5) * 15/5 / 100 = 4.455 -> 4
+        Assert.Equal(4, city.Waste);
+        Assert.Equal(4, city.Corruption);
     }
 
     [Fact]
@@ -737,7 +741,7 @@ public class CityExtensionsTests
 
         // 101 shields, one unit in support, and the waste table above come off:
         // what the shield box shows is the city's production with waste taken out.
-        Assert.Equal(new[] { 40, 70, 80, 85, 88, 90, 92 }, production);
+        Assert.Equal(new[] { 40, 52, 80, 100, 100, 90, 100 }, production);
 
         // The same identity holds for the capital, where waste is 0.
         city.AddImprovement(new Improvement { Type = 1, Effects = { [Effects.Capital] = 0 } });

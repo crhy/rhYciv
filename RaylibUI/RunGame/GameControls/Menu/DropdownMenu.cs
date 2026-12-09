@@ -29,6 +29,12 @@ public class DropdownMenu(GameScreen gameScreen) : BaseDialog(gameScreen.Main)
         _separatorOffsets.Clear();
         Location = location;
         _current = menuIndex;
+        // Opening a menu again throws away the last one's items; each painted
+        // its own background, so it has to give it back first.
+        foreach (var control in Controls)
+        {
+            control.ReleaseTextures();
+        }
         Controls.Clear();
         var childWidths = new List<int>{ 20,10};
         foreach (var command in elements)

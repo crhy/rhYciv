@@ -66,7 +66,20 @@ public class Listbox : BaseControl
 
     public void Update(bool resetSelection = false)
     {
+        // Everything here is about to be thrown away and rebuilt -- the old
+        // scrollbar especially, which paints three textures the first time it
+        // is created. The dialog's ReleaseTextures walk only ever sees what is
+        // in Controls when the window closes, so a scrollbar dropped by a
+        // resize handed nothing back, and a city window opened and closed
+        // repeatedly leaked its whole scrollbar set every time (#203).
+        foreach (var control in Controls)
+        {
+            control.ReleaseTextures();
+        }
+
         Controls = [];
+        _VscrollBar = null;
+        _HscrollBar = null;
         _controls = [];
 
         if (resetSelection)

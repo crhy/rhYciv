@@ -36,6 +36,12 @@ echo "Checking that the dialog and city-screen backgrounds are painted..."
 echo "Checking that the map-marker cutouts are present and fresh..."
 "$python_cmd" scripts/import_map_markers.py --check
 
+echo "Checking the settler art is a family, not a warrior clone..."
+"$python_cmd" scripts/test_settler_family_art.py
+
+echo "Checking that the painted special-resource markers are present and keyed..."
+"$python_cmd" scripts/test_special_markers.py
+
 echo "Verifying Civilopedia text..."
 "$python_cmd" scripts/build_civilopedia_text.py --check
 
@@ -51,6 +57,18 @@ echo "Checking the mountain Gold special is the painted cutout, not the flat dis
 echo "Checking that the flag and city art carries its alpha mask..."
 "$python_cmd" scripts/test_flag_city_alpha.py
 
+echo "Checking the rounded corner-disc shore masks and land masks..."
+"$python_cmd" scripts/test_corner_disc_masks.py
+
+echo "Checking that the coast tiles join across shared edges and cut their shallows (#155)..."
+"$python_cmd" scripts/test_coast_edge_join_shallows.py
+
+echo "Checking that the river art joins across tile edges..."
+"$python_cmd" scripts/test_river_edge_join_strips.py
+
+echo "Checking the river gauges deepen and the mouths carry the channel..."
+"$python_cmd" scripts/test_river_gauges_mouths.py
+
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln
 
@@ -59,5 +77,8 @@ echo "Building solution..."
 
 echo "Running tests..."
 "$dotnet_cmd" test rhYciv.sln --no-build
+
+echo "Checking that every window and map redraw hands its textures back..."
+"$python_cmd" scripts/texture_leak_check.py
 
 echo "Quality gate passed."

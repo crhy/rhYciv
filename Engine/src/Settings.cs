@@ -168,6 +168,30 @@ namespace RhyCiv.Engine
         public static bool MapOverlayNotificationsEnabled { get; private set; } = true;
 
         /// <summary>
+        /// Whether the interface chrome is drawn with a sans (the default, clearer
+        /// at small sizes) or the original serif. A presentation preference, kept
+        /// behind the advanced settings rather than being a rule the player opts
+        /// into. Defaults to <see cref="InterfaceFontStyle.Sans"/>.
+        /// </summary>
+        public static InterfaceFontStyle InterfaceFont { get; private set; } = InterfaceFontStyle.Sans;
+
+        /// <summary>
+        /// Picks the interface typeface and writes it out. The Civilopedia body
+        /// keeps its serif either way; this changes the menus, dialogs, buttons
+        /// and labels.
+        /// </summary>
+        public static void SetInterfaceFont(InterfaceFontStyle style)
+        {
+            if (InterfaceFont == style)
+            {
+                return;
+            }
+
+            InterfaceFont = style;
+            Save();
+        }
+
+        /// <summary>
         /// Records the advanced settings and writes them out. They persist between
         /// sessions: somebody who has turned the cheat menu on is not asked again
         /// next time they start the game.
@@ -319,7 +343,19 @@ namespace RhyCiv.Engine
             NearbyUnitsFirstEnabled = ReadFlag(root, nameof(NearbyUnitsFirstEnabled));
             // Absent means the overlay is still on; only an explicit true disables it.
             MapOverlayNotificationsEnabled = !ReadFlag(root, MapOverlayNotificationsDisabledKey);
+            InterfaceFont = ReadInterfaceFont(root);
         }
+
+        /// <summary>
+        /// The saved interface typeface. Absent from files written before the option
+        /// existed, in which case the sans default is used.
+        /// </summary>
+        private static InterfaceFontStyle ReadInterfaceFont(JsonElement root) =>
+            root.TryGetProperty(nameof(InterfaceFont), out var element) &&
+            element.TryGetInt32(out var value) && value >= 0 &&
+            System.Enum.IsDefined(typeof(InterfaceFontStyle), value)
+                ? (InterfaceFontStyle) value
+                : InterfaceFontStyle.Sans;
 
         /// <summary>An advanced setting, absent from the file until it is turned on.</summary>
         private static bool ReadFlag(JsonElement root, string property) =>
@@ -490,6 +526,7 @@ namespace RhyCiv.Engine
             // Stored as a disable flag so the overlay's default-on state stays implicit
             // in the file: nothing is written until a player turns it off.
             writer.WriteBoolean(MapOverlayNotificationsDisabledKey, !MapOverlayNotificationsEnabled);
+            writer.WriteNumber(nameof(InterfaceFont), (int) InterfaceFont);
             writer.WriteStartArray(nameof(SeenTutorials));
             foreach (var tutorial in SeenTutorials)
             {
