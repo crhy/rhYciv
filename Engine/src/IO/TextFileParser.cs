@@ -10,10 +10,16 @@ namespace RhyCiv.Engine
         /// A section starts at a bare <c>@NAME</c> line. A line like
         /// <c>@title=...</c> or <c>@width=320</c> is a keyed property of the
         /// current section and is passed through to the handler as content, not
-        /// treated as the start of a new section.
+        /// treated as the start of a new section. A handler whose file format
+        /// also has bare <c>@NAME</c> lines that are properties of the section
+        /// around them -- Game.txt's <c>@options</c> and <c>@checkbox</c> --
+        /// names them through <see cref="IDirectiveFileHandler"/>, and those are
+        /// passed through as content too, so a section's choices are not cut off
+        /// before them.
         /// </summary>
-        private static bool IsSectionHeader(string? line) =>
-            line != null && line.StartsWith('@') && !line.Contains('=');
+        private static bool IsSectionHeader(string? line, IReadOnlySet<string>? directives) =>
+            line != null && line.StartsWith('@') && !line.Contains('=')
+            && (directives is null || !directives.Contains(line[1..].TrimEnd()));
 
         public static void ParseFile(string filePath, IFileHandler handler, bool allowBlanks = false)
         {
@@ -22,6 +28,7 @@ namespace RhyCiv.Engine
             using var file = new StreamReader(filePath);
 
             var lineAware = handler is ILineAwareFileHandler aware ? aware : null;
+            var directives = handler is IDirectiveFileHandler withDirectives ? withDirectives.DirectiveNames : null;
 
             string? line;
             string? section = null;
@@ -57,7 +64,7 @@ namespace RhyCiv.Engine
                             ProcessSectionAt(section, contents, contentStartLine);
                             section = null;
                         }
-                        else if (IsSectionHeader(line))
+                        else if (IsSectionHeader(line, directives))
                         {
                             ProcessSectionAt(section, contents, contentStartLine);
                             section = line![1..];
@@ -77,7 +84,7 @@ namespace RhyCiv.Engine
                         ProcessSectionAt(section, contents, contentStartLine);
                         section = null;
                     }
-                    else if (IsSectionHeader(line))
+                    else if (IsSectionHeader(line, directives))
                     {
                         ProcessSectionAt(section, contents, contentStartLine);
                         section = line[1..].TrimEnd();

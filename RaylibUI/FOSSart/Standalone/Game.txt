@@ -338,12 +338,11 @@ your game is saved as %STRING3.
 @REALLYQUIT
 @title=Leave the Game
 @width=340
-@default=0
+@default=1
 @button=Ok
 @button=Cancel
 Quit the current game? Any unsaved decisions, battles, and discoveries since your last save will be lost.
 @options
-Keep playing
 Quit to the main menu
 Quit to the desktop
 @GAMEOPTIONS

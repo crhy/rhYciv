@@ -5,7 +5,7 @@ using Model.Core;
 
 namespace RhyCiv.Engine.IO
 {
-    public class PopupBoxReader(Dictionary<string, PopupBox> boxes) : IFileHandler
+    public class PopupBoxReader(Dictionary<string, PopupBox> boxes) : IFileHandler, IDirectiveFileHandler
     {
         // Read popupbox data from the txt file
         public static Dictionary<string, PopupBox> LoadPopupBoxes(string[] paths, string fileName)
@@ -20,6 +20,17 @@ namespace RhyCiv.Engine.IO
         }
 
         public Dictionary<string, PopupBox> Boxes { get; init; } = boxes;
+
+        /// <summary>
+        /// '@options' and '@checkbox' say what the lines below them are -- the
+        /// dialog's choices, or whether they are checkboxes -- and belong to the
+        /// dialog section they sit in. Read as section headers they cut the
+        /// section off before its choices: the dialog then shows no choices at
+        /// all, and the quit dialog's Ok did nothing because the answer it
+        /// carried was never one the command recognised.
+        /// </summary>
+        public IReadOnlySet<string> DirectiveNames { get; } =
+            new HashSet<string>(StringComparer.Ordinal) { "options", "checkbox" };
 
         public void ProcessSection(string section, List<string>? contents)
         {

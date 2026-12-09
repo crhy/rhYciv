@@ -21,6 +21,14 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Fixed
 
+- Game > Quit works again: the "Leave the Game" dialog offers "Quit to the main
+  menu" and "Quit to the desktop" with the desktop preselected, so Ok leaves the
+  game, and the empty picture box beside the text is gone. The choices had never
+  reached any dialog: the text parser read Game.txt's bare `@options` and
+  `@checkbox` lines as the start of a new section, cutting every dialog off
+  before its choices, so the quit dialog showed none and its Ok was a silent
+  no-op. A regression test now walks Game.txt and checks that every dialog that
+  declares choices keeps them.
 - The goody-hut barbarian horde's size (#161: always a pair on Villages Only
   and Roving Bands, three on Restless Tribes and Raging Hordes) is now pinned
   by a regression test, so the lone-warrior regression cannot come back.
