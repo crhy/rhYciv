@@ -131,7 +131,7 @@ public class TerrainDefenseParityTests
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !Directory.Exists(System.IO.Path.Combine(directory.FullName, "RaylibUI")))
+        while (directory != null && !File.Exists(System.IO.Path.Combine(directory.FullName, "rhYciv.sln")))
             directory = directory.Parent;
 
         return directory?.FullName ?? throw new DirectoryNotFoundException("Could not locate the repository root");

@@ -487,6 +487,12 @@ namespace RhyCiv.Engine.UnitActions
                 }
             }
 
+            // Which of the defender's city bonuses it is standing behind. Asked once,
+            // for the defender that was just chosen, and carried on the event: the
+            // player hears what held the attack back rather than watching a stack
+            // that ought to have died sit there and wonder why it did not.
+            var defenseBonus = UnitExtensions.CityDefenseBonus(defender, attacker, tile);
+
             // Calculate odds of attacker winning combat (a round of battle)
             // The barbarians hit as hard as the difficulty says they do: a quarter
             // strength on Chieftain, half as hard again on Deity. This is most of
@@ -561,6 +567,7 @@ namespace RhyCiv.Engine.UnitActions
 
 
             var combatEventArgs = new CombatEventArgs(UnitEventType.Attack, attacker, defender, combatRoundsAttackerWins, attackerHitpoints, defenderHitpoints);
+            combatEventArgs.DefenseBonus = defenseBonus;
 
             for (int civId = 0; civId < tile.Visibility.Length; civId++)
             {
@@ -661,12 +668,14 @@ namespace RhyCiv.Engine.UnitActions
             attacker.MovePointsLost = Math.Clamp(movementLost, 0, attacker.MaxMovePoints);
         }
 
-        private static void Moveto(IGame game, Unit unit, int destX, int destY)
+        internal static void Moveto(IGame game, Unit unit, int destX, int destY)
         {
             var map = unit.CurrentLocation.Map;
             var tileFrom =  map.TileC2(unit.X, unit.Y);
             var tileTo = map.TileC2(destX, destY);
-            if (!unit.IgnoreZonesOfControl && !IsFriendlyTile(tileTo, unit.Owner) && IsNextToEnemy(tileFrom, unit.Owner, unit.Domain) && IsNextToEnemy(tileTo, unit.Owner, unit.Domain))
+            if (!unit.IgnoreZonesOfControl && !ExemptFromZoneOfControl(tileFrom, unit) &&
+                !IsFriendlyTile(tileTo, unit.Owner) && IsNextToEnemy(tileFrom, unit.Owner, unit.Domain) &&
+                IsNextToEnemy(tileTo, unit.Owner, unit.Domain))
             {
                 // Name the enemy that refused the move: the player cannot see the
                 // zone, so the engine says which unit owns it. Prefer the
@@ -1178,18 +1187,15 @@ namespace RhyCiv.Engine.UnitActions
                 return;
             }
 
-            // #161: hut barbarians regressed from 2 to 1 on VillagesOnly/Roving
-            // Bands because `BarbarianActivity+1` capped at 1 for activity 0.
-            // Civ II hut hordes are at least a pair (2) and scale to 3 on
-            // Restless/Raging — matches the old always-2 behaviour for the
-            // common Roving Bands case and the Restless/Raging 3-horde.
+            // #161: the horde size is BarbarianHordeSize(game) below; pinned by
+            // GoodyHutBarbarianTests so it cannot silently regress again.
             var spawnTiles = hutTile.Neighbours()
                 .Where(tile => tile.Type != TerrainType.Ocean)
                 .Where(tile => !tile.Terrain.Impassable)
                 .Where(tile => tile.CityHere == null)
                 .Where(tile => tile.UnitsHere.All(u => u.Owner == barbarianCiv))
                 .OrderBy(tile => Math.Abs(tile.X - triggeringUnit.X) + Math.Abs(tile.Y - triggeringUnit.Y))
-                .Take(Math.Max(2, Math.Min(3, game.BarbarianActivity + 1)))
+                .Take(BarbarianHordeSize(game))
                 .ToList();
 
             if (spawnTiles.Count == 0)
@@ -1222,6 +1228,21 @@ namespace RhyCiv.Engine.UnitActions
                     ? "A barbarian warrior appears near the village!"
                     : "A barbarian horde appears near the village!";
         }
+
+        /// <summary>
+        /// How many barbarians a goody hut unleashes (#161).
+        /// <para>
+        /// Hut barbarians once regressed from 2 to 1 on VillagesOnly/Roving
+        /// Bands because `BarbarianActivity+1` capped at 1 for activity 0.
+        /// Civ II hut hordes are at least a pair (2) and scale to 3 on
+        /// Restless/Raging — matches the old always-2 behaviour for the
+        /// common Roving Bands case and the Restless/Raging 3-horde, the
+        /// same pair→3 scaling as the uprising PartySize in
+        /// BarbarianUprisings.
+        /// </para>
+        /// </summary>
+        internal static int BarbarianHordeSize(IGame game) =>
+            Math.Max(2, Math.Min(3, game.BarbarianActivity + 1));
 
         /// <summary>
         /// Gives the mercenaries a soldier's uniform.
@@ -1365,6 +1386,17 @@ namespace RhyCiv.Engine.UnitActions
                 .Where(u => u.Owner != civ && u.InShip == null && u.Domain == domain);
         }
 
+        /// #159: a unit standing in a city is not stopped by zones of control when
+        /// it leaves. Civ II lets a unit walk out of a city to any empty tile however
+        /// close the nearest enemy is; the zone rule bites on the square it arrives
+        /// on, not on the square it came from. The exemption is a property of the
+        /// departure square, so the tile-only overload is the whole of the rule and
+        /// the unit-taking one exists so every call site reads the same way.
+        /// This is ordinary Civ II play, so it gets no Advanced Settings checkbox.
+        internal static bool ExemptFromZoneOfControl(Tile from, Unit unit) => ExemptFromZoneOfControl(from);
+
+        internal static bool ExemptFromZoneOfControl(Tile from) => from.IsCityPresent;
+
         public static IEnumerable<Tile> GetPossibleMoves(Tile tile, Unit unit)
         {
             var neighbours = unit switch
@@ -1390,7 +1422,8 @@ namespace RhyCiv.Engine.UnitActions
 
                 _ => tile.Neighbours().Where(n => !n.Terrain.Impassable)
             };
-            if (unit.IgnoreZonesOfControl || !IsNextToEnemy(tile, unit.Owner, unit.Domain))
+            if (unit.IgnoreZonesOfControl || ExemptFromZoneOfControl(tile, unit) ||
+                !IsNextToEnemy(tile, unit.Owner, unit.Domain))
             {
                 return neighbours;
             }

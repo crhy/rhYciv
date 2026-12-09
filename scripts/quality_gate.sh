@@ -30,6 +30,9 @@ echo "Auditing redistributable assets..."
 echo "Checking for leftover generation matte in the art..."
 "$python_cmd" scripts/clean_matte_fringe.py --check
 
+echo "Checking that the dialog and city-screen backgrounds are painted..."
+"$python_cmd" scripts/check_background_art.py --check
+
 echo "Checking that the map-marker cutouts are present and fresh..."
 "$python_cmd" scripts/import_map_markers.py --check
 
@@ -44,6 +47,9 @@ echo "Checking that the build version and the AppStream version agree..."
 
 echo "Checking the mountain Gold special is the painted cutout, not the flat disc (#150)..."
 "$python_cmd" scripts/test_gold_icon_cutout.py
+
+echo "Checking that the flag and city art carries its alpha mask..."
+"$python_cmd" scripts/test_flag_city_alpha.py
 
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln

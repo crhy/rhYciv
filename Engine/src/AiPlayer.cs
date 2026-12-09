@@ -275,6 +275,12 @@ namespace RhyCiv.Engine
         {
         }
 
+        public void AdvanceDiscoveredByRival(string notice)
+        {
+            // The scripts read the world as it is, including what rivals have
+            // come to know; a sentence written for a player is noise here.
+        }
+
         /// <summary>
         /// A computer civilisation takes the most advanced government it can form,
         /// which is the order the rules list them in. It has no reason to dither:
@@ -1018,6 +1024,26 @@ namespace RhyCiv.Engine
                     break;
                 case DiplomacyProposals.GiveTechnology:
                     DiplomacyFunctions.AdjustAttitude(Civilization, from, 15);
+                    break;
+                case DiplomacyProposals.ShareWorldMaps:
+                    // What is traded is ground, not gold: this civilisation keeps
+                    // everything it already believed and leaves holding the other
+                    // side's picture of the map as well. Like a gift of knowledge it
+                    // costs the receiver nothing it did not already have, so it is
+                    // taken, and remembered.
+                    DiplomacyFunctions.ShareWorldMaps(game, Civilization, from);
+                    DiplomacyFunctions.AdjustAttitude(Civilization, from, 15);
+                    break;
+                case DiplomacyProposals.ExchangeKnowledge:
+                    // A trade rather than a gift: both courts end up knowing everything
+                    // either of them knew. It costs the receiver nothing, so a court that
+                    // is merely cool towards the proposer refuses it and loses nothing by
+                    // doing so; one that agrees remembers the goodwill, as for a gift.
+                    Answer(from, DiplomacyFunctions.Proposal.ExchangeKnowledge, () =>
+                    {
+                        DiplomacyFunctions.ExchangeKnowledge(game, Civilization, from);
+                        DiplomacyFunctions.AdjustAttitude(Civilization, from, 15);
+                    });
                     break;
             }
         }

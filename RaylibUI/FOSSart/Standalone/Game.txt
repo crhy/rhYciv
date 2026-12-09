@@ -146,6 +146,11 @@ Your people have not yet learned to build railroads.
 @width=300
 @button=Ok
 Your people have not yet learned to farm this intensively.
+@NEEDSUPERMARKET
+@title=Supermarket Needed
+@width=340
+@button=Ok
+Your people will not farm this intensively until they have a market to send it to.
 @CONSTRUCTION
 @title=Construction Needed
 @width=300
@@ -316,6 +321,14 @@ Our %STRING0 await your direction.
 @button=Ok
 @button=Cancel
 Which city?
+@SAVEOVERWRITE
+@title=Overwrite the Chronicle?
+@width=360
+@button=Ok
+@button=Cancel
+%STRING0 already holds a saved game.
+^Ok replaces it with the game as it stands now.
+^Cancel keeps that chronicle and lets you choose another name.
 @SAVEOK
 @title=Game Saved
 @width=360
@@ -361,6 +374,9 @@ Enter closest city screen
 Global warming
 Cheat menu
 Editor menu
+Use a bought unit right away
+Give nearby units their orders together
+Map overlay notifications
 Show the tutorial advice again
 @MESSAGEOPTIONS
 @title=City Report Options
@@ -1078,6 +1094,14 @@ When the moment came, the promised help did not. The treaty remains on paper, bu
 @button=Cancel
 Which of the civilizations you have met would you speak with?
 
+@FOREIGNADVISOR
+@title=Foreign Advisor
+@width=520
+@button=Ok
+The ministry's whole account at once: every court still on the board, what it thinks of you, the treaty that stands between you, whether your embassy sees into it, and what each side knows that the other does not. Read it before you sit down at a table, not instead of one.
+^
+%STRING0
+
 @GIVETECH
 @title=A Gift of Knowledge
 @width=420
@@ -1110,6 +1134,12 @@ The %STRING0 have declared war. Their armies are already moving; whatever was ag
 @button=Ok
 The %STRING0 accept what was sent and will remember it. Goodwill is not a treaty, but treaties are easier to reach with those who have it.
 
+@EXCHANGEDONE
+@title=Knowledge Is Shared
+@width=420
+@button=Ok
+The %STRING0 have taken what you knew and given you what they knew. Neither court parts with less than it came in with, and each has read the other's mind a little further; a court that has been taught by you is slower to be turned against you.
+
 @DIPLOMACY
 @title=Diplomacy
 @width=360
@@ -1134,6 +1164,36 @@ The %STRING0 envoy waits. A treaty binds only as far as both sides mean to keep 
 @width=420
 @button=Ok
 A gift costs something now and buys goodwill that may be worth more later. Choose what to send.
+
+@DIPLOMACYMAPS
+@title=Share the World?
+@width=460
+@button=Ok
+@button=Never Mind
+The %STRING0 hold %STRING1 squares and cities your maps leave blank, and you hold %STRING2 of theirs. Share the world, and each court leaves the meeting with the other's picture as well as its own.
+
+@MAPSSHARED
+@title=The Maps Are Shared
+@width=460
+@button=Ok
+Very well, we shall share what we know of the geography. The %STRING0 have taken %STRING1 squares and cities into their memory of the world and left %STRING2 of their own with you. Both maps are the better for the meeting.
+
+@MAPSREFUSED
+@title=The Offer Is Declined
+@width=420
+@button=Ok
+We have no interest in sharing maps at this time. The %STRING0 keep their picture of the world to themselves; the audience goes on, and another arrangement may still be reached.
+
+@DIPLOMACYEXCHANGE
+@title=An Exchange of Knowledge
+@width=520
+@button=Ok
+@button=Never Mind
+Knowledge passes both ways at once, and a gift is not the same thing: nothing is given up to be had. The %STRING0 would take these from you:
+^%STRING1
+And you would take these from them:
+^%STRING2
+This is raised only where both courts stand to gain, so both have something to give. Place the trade before them, or leave it.
 
 @EMISSARYFORCE
 @title=An Audience Is Demanded
@@ -1275,6 +1335,12 @@ Your civilization has reached beyond the established tree of knowledge. Research
 @width=360
 @button=Ok
 Smoke, industry, and pollution have accumulated beyond the planet's ability to quietly absorb them. Coastlines, rainfall, and fertile land now begin to change.
+
+@ADVANCEDISCOVEREDBYRIVAL
+@title=A Discovery Elsewhere
+@width=380
+@button=Ok
+%STRING0
 
 @GOLDENAGE
 @title=A Golden Age Begins

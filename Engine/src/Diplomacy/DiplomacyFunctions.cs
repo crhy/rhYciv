@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RhyCiv.Engine.Advances;
 using Model.Core;
+using Model.Core.Mapping;
 using Model.Core.Player;
 using Model.Core.Units;
+using RhyCiv.Engine.MapObjects;
 
 namespace RhyCiv.Engine.Diplomacy;
 
@@ -37,7 +40,25 @@ public static class DiplomacyFunctions
     /// </summary>
     public const int CeaseFireDuration = 5;
     private const int PeaceAttitude = 45;
+
+    /// <summary>
+    /// How warmly a civilisation must feel to agree to trade its picture of the
+    /// world. A map trade is cheaper than an alliance and about as cheap as a peace
+    /// treaty: what is given away is ground already walked, which cannot be turned
+    /// against the receiver, so an acquaintance is enough -- a cold leader is not.
+    /// </summary>
+    private const int WorldMapTradeAttitude = 45;
+
     private const int AllianceAttitude = 75;
+
+    /// <summary>
+    /// How warmly a court must feel towards the proposer before it will trade
+    /// knowledge. An exchange asks less of a friendship than a treaty does -- it
+    /// costs the receiver nothing and leaves them knowing more -- so anyone down
+    /// to Uncooperative will deal, and Icy or colder will not. That colder half
+    /// is Civ II's "we have no interest in exchanging knowledge at this time".
+    /// </summary>
+    private const int ExchangeAttitude = 34;
 
     /// <summary>
     /// The relation from one civilisation towards another, created on demand.
@@ -57,6 +78,21 @@ public static class DiplomacyFunctions
     }
 
     public static bool HaveMet(Civilization a, Civilization b) => Between(a, b).Contact;
+
+    /// <summary>
+    /// What stands between two civilisations when something has been signed
+    /// between them, and nothing when nothing has.
+    /// <para>
+    /// <see cref="Between"/> invents an empty relation on the spot, which is right
+    /// for anything about to write into it and wrong for anything only reading: a
+    /// screen that asks what the treaty is would otherwise sign one, and a report
+    /// asked twice would not be the same report twice. This is the read-only half
+    /// of the same accessor, spelled the way the Lua treaty proxy already reads
+    /// (<see cref="TreatiesProxy"/>).
+    /// </para>
+    /// </summary>
+    public static Relation? StandingBetween(Civilization from, Civilization to) =>
+        to.Id >= 0 && to.Id < from.Relations.Length ? from.Relations[to.Id] : null;
 
     /// <summary>
     /// Whether these two are at war. The barbarians always are, with everyone: they
@@ -361,8 +397,20 @@ public static class DiplomacyFunctions
         Between(observer, host).Embassy = true;
     }
 
-    /// <summary>The treaties one civilisation can offer another, given where they stand.</summary>
-    public static IEnumerable<Proposal> AvailableProposals(Civilization from, Civilization to)
+    /// <summary>
+    /// The treaties one civilisation can offer another, given where they stand.
+    /// <para>
+    /// A map trade is offered only when there is something to trade: each side has
+    /// to hold at least one square or city the other does not, otherwise the two
+    /// pictures are the same picture and the offer is empty.
+    /// </para>
+    /// <para>
+    /// An exchange of knowledge is offered only where both courts hold an advance
+    /// the other lacks; a trade that would move one way only is already covered by
+    /// the gift of knowledge.
+    /// </para>
+    /// </summary>
+    public static IEnumerable<Proposal> AvailableProposals(IGame game, Civilization from, Civilization to)
     {
         var relation = Between(from, to);
 
@@ -386,6 +434,321 @@ public static class DiplomacyFunctions
 
         yield return Proposal.GiveGold;
         yield return Proposal.GiveTechnology;
+
+        var (fromWouldGain, toWouldGain) = MapsEachSideWouldGain(game, from, to);
+        if (fromWouldGain > 0 && toWouldGain > 0)
+        {
+            yield return Proposal.ShareWorldMaps;
+        }
+        // Civ II's parley offers an exchange as well as a gift, and raises it only
+        // where both courts have something the other has never learned: a trade
+        // that would move one way only is already covered by the gift above.
+        if (EachHoldsSomethingTheOtherLacks(game, from, to))
+        {
+            yield return Proposal.ExchangeKnowledge;
+        }
+    }
+
+    /// <summary>The treaties one civilisation can offer another, given where they stand.</summary>
+    public static IEnumerable<Proposal> AvailableProposals(Civilization from, Civilization to) =>
+        AvailableProposals(Between(from, to));
+
+    /// <summary>
+    /// The same list, read off a relation that has already been found.
+    /// <para>
+    /// Split out so the Foreign Advisor can offer what it would be worth putting
+    /// to a civilisation without <see cref="Between"/> signing a relation between
+    /// two that have never dealt (#174).
+    /// </para>
+    /// </summary>
+    public static IEnumerable<Proposal> AvailableProposals(Relation relation)
+    {
+        if (relation.War)
+        {
+            yield return Proposal.CeaseFire;
+        }
+        else
+        {
+            if (!relation.Peace && !relation.Alliance)
+            {
+                yield return Proposal.Peace;
+            }
+            else if (!relation.Alliance)
+            {
+                yield return Proposal.Alliance;
+            }
+
+            yield return Proposal.DeclareWar;
+        }
+
+        yield return Proposal.GiveGold;
+        yield return Proposal.GiveTechnology;
+    }
+
+    /// <summary>
+    /// Both sides put their picture of the world on the table and take what the
+    /// other one has of it.
+    /// <para>
+    /// Civ II's "Have a proposal to make" list carries "ask to share world maps", and
+    /// the answer is a sentence with a reason in it: "Very well, we shall share the
+    /// knowledge of geography with you". There is something real to exchange because
+    /// each civilisation sees the map as its own memory of it --
+    /// <see cref="Tile.PlayerKnowledge"/> holds one record per civilisation per
+    /// square, and <see cref="City.WhoKnowsAboutIt"/> one flag per city -- so the
+    /// ground one side walked and the other never reached is worth trading.
+    /// </para>
+    /// <para>
+    /// A record is only refreshed for a civilisation that can currently see the
+    /// square, so a picture can be out of date without anybody knowing. The better
+    /// picture is the current one, and where neither is current neither is better:
+    /// two out-of-date records are swapped for nothing. An accurate record of an
+    /// empty square is not traded for a blank either -- both sides already know there
+    /// is nothing there, and counting that as a gift would make every unexplored
+    /// ocean an offer.
+    /// </para>
+    /// </summary>
+    public static int ShareWorldMaps(IGame game, Civilization a, Civilization b)
+    {
+        var (toA, toB) = TradeWorldMaps(game, a, b, apply: true);
+        return toA + toB;
+    }
+
+    /// <summary>
+    /// What each side would get out of the trade, without making the trade. The
+    /// Foreign Ministry quotes these numbers before the player commits, and
+    /// <see cref="AvailableProposals"/> offers the trade only when both are above
+    /// zero.
+    /// </summary>
+    public static (int toA, int toB) MapsEachSideWouldGain(IGame game, Civilization a, Civilization b) =>
+        TradeWorldMaps(game, a, b, apply: false);
+
+    /// <summary>
+    /// Walks the board once and counts what each side would take, applying it when
+    /// asked. One pass over the squares and one over the cities, so offering the
+    /// trade costs no more than reading the map.
+    /// </summary>
+    private static (int toA, int toB) TradeWorldMaps(IGame game, Civilization a, Civilization b, bool apply)
+    {
+        var toA = 0;
+        var toB = 0;
+
+        foreach (var map in game.Maps)
+        {
+            foreach (var tile in map.Tile)
+            {
+                if (tile == null)
+                {
+                    continue;
+                }
+
+                // Read both pictures before writing either: a civilisation must never
+                // be handed its own record back because the other side was just given
+                // one of it.
+                var knownA = EntryFor(tile, a.Id);
+                var knownB = EntryFor(tile, b.Id);
+                var staleA = tile.KnowledgeIsStale(a.Id);
+                var staleB = tile.KnowledgeIsStale(b.Id);
+
+                if (BetterPicture(knownA, staleA, knownB, staleB))
+                {
+                    toB++;
+                    if (apply)
+                    {
+                        Record(tile, b.Id, CopyOf(knownA));
+                    }
+                }
+
+                if (BetterPicture(knownB, staleB, knownA, staleA))
+                {
+                    toA++;
+                    if (apply)
+                    {
+                        Record(tile, a.Id, CopyOf(knownB));
+                    }
+                }
+            }
+        }
+
+        var longest = Math.Max(a.Id, b.Id) + 1;
+        foreach (var city in game.AllCities)
+        {
+            var knowsA = city.WhoKnowsAboutIt.Length > a.Id && city.WhoKnowsAboutIt[a.Id];
+            var knowsB = city.WhoKnowsAboutIt.Length > b.Id && city.WhoKnowsAboutIt[b.Id];
+
+            if (knowsA == knowsB)
+            {
+                continue;
+            }
+            if (knowsA)
+            {
+                toB++;
+            }
+            else
+            {
+                toA++;
+            }
+
+            if (!apply)
+            {
+                continue;
+            }
+
+            var flags = city.WhoKnowsAboutIt;
+            if (flags.Length < longest)
+            {
+                var grown = new bool[longest];
+                Array.Copy(flags, grown, flags.Length);
+                city.WhoKnowsAboutIt = grown;
+                flags = grown;
+            }
+
+            // Only these two flags are touched; what a third civilisation believes
+            // about the place is none of this pair's business.
+            flags[a.Id] = true;
+            flags[b.Id] = true;
+        }
+
+        return (toA, toB);
+    }
+
+    private static PlayerTile? EntryFor(Tile tile, int civilizationId)
+    {
+        var knowledge = tile.PlayerKnowledge;
+        return knowledge != null && civilizationId < knowledge.Length ? knowledge[civilizationId] : null;
+    }
+
+    /// <summary>
+    /// Whether one civilisation's record of a square is worth giving to another:
+    /// the receiver has nothing, or the giver is current where the receiver is not.
+    /// Two current records, and two out-of-date ones, are no one's to give away.
+    /// A record that says nothing is not given to a civilisation that also says
+    /// nothing, which is the same belief by another name.
+    /// </summary>
+    private static bool BetterPicture(PlayerTile? giver, bool giverIsStale,
+        PlayerTile? receiver, bool receiverIsStale)
+    {
+        if (giver == null || (!SaysSomething(giver) && (receiver == null || !SaysSomething(receiver))))
+        {
+            return false;
+        }
+
+        if (receiver == null)
+        {
+            return true;
+        }
+
+        return !giverIsStale && receiverIsStale;
+    }
+
+    /// <summary>What a record of a square is worth trading for: something on it.</summary>
+    private static bool SaysSomething(PlayerTile? known) =>
+        known != null && (known.CityHere != null || known.Improvements.Count > 0);
+
+    /// <summary>
+    /// A copy of one civilisation's record of a square, for the other to keep. Never
+    /// the same object: two civilisations that shared one record would go on editing
+    /// each other's memory every time either was told about the ground again.
+    /// </summary>
+    private static PlayerTile CopyOf(PlayerTile known)
+    {
+        return new PlayerTile
+        {
+            CityHere = known.CityHere == null ? null : new CityInfo
+            {
+                Name = known.CityHere.Name,
+                Size = known.CityHere.Size,
+                OwnerId = known.CityHere.OwnerId
+            },
+            Improvements = known.Improvements
+                .Select(built => new ConstructedImprovement
+                {
+                    Improvement = built.Improvement,
+                    Level = built.Level,
+                    Group = built.Group
+                })
+                .ToList()
+        };
+    }
+
+    /// <summary>
+    /// Files one civilisation's record of a square, growing the board's knowledge
+    /// of it when the civilisation is new to that square.
+    /// </summary>
+    private static void Record(Tile tile, int civilizationId, PlayerTile copy)
+    {
+        var knowledge = tile.PlayerKnowledge;
+        if (knowledge == null || knowledge.Length <= civilizationId)
+        {
+            var grown = new PlayerTile[civilizationId + 1];
+            if (knowledge != null)
+            {
+                Array.Copy(knowledge, grown, knowledge.Length);
+            }
+
+            tile.PlayerKnowledge = grown;
+        }
+
+        tile.PlayerKnowledge![civilizationId] = copy;
+    }
+
+
+    /// <summary>
+    /// Whether each of these two holds at least one advance the other lacks, which
+    /// is what makes an exchange worth putting on the menu at all.
+    /// </summary>
+    private static bool EachHoldsSomethingTheOtherLacks(IGame game, Civilization a, Civilization b)
+    {
+        var advances = game.Rules?.Advances;
+        if (advances == null)
+        {
+            return false;
+        }
+
+        return advances.Any(advance =>
+            AdvanceFunctions.HasTech(a, advance.Index) && !AdvanceFunctions.HasTech(b, advance.Index)) &&
+        advances.Any(advance =>
+            AdvanceFunctions.HasTech(b, advance.Index) && !AdvanceFunctions.HasTech(a, advance.Index));
+    }
+
+    /// <summary>
+    /// The mutual trade Civ II's parley asks for: each court takes what the other
+    /// knows and keeps what it has. Unlike the one-way gift of knowledge nothing
+    /// is given up, which is why it is offered only when both sides would gain.
+    /// <para>
+    /// Advances cross in ascending index order, so the same pair of civilisations
+    /// always trades in the same sequence however the ruleset happens to hold them.
+    /// </para>
+    /// </summary>
+    /// <returns>The indices that changed hands; empty when there was nothing to trade.</returns>
+    public static List<int> ExchangeKnowledge(IGame game, Civilization a, Civilization b)
+    {
+        var exchanged = new List<int>();
+
+        foreach (var advance in game.Rules.Advances.OrderBy(advance => advance.Index))
+        {
+            var index = advance.Index;
+            var aHolds = AdvanceFunctions.HasTech(a, index);
+            var bHolds = AdvanceFunctions.HasTech(b, index);
+
+            // Both know it, or neither does: either way there is nothing to move,
+            // and an advance neither side holds is never given to both.
+            if (aHolds == bHolds)
+            {
+                continue;
+            }
+            var receiver = aHolds ? b : a;
+            game.GiveAdvance(index, receiver);
+
+            // GiveAdvance refuses an advance whose group the receiving leader has
+            // barred. Recording such an index as exchanged would put something in
+            // the log and on the screen that never happened.
+            if (AdvanceFunctions.HasTech(receiver, index))
+            {
+                exchanged.Add(index);
+            }
+        }
+
+        return exchanged;
     }
 
     /// <summary>
@@ -524,7 +887,9 @@ public static class DiplomacyFunctions
     /// It weighs how it feels about the proposer against how the war is going: a
     /// civilisation that is losing will take a cease-fire it would otherwise
     /// refuse, and one that is winning will not. An alliance is asked of a friend
-    /// or not at all.
+    /// or not at all, and an exchange of knowledge asks less of a friendship than
+    /// a treaty does, since it costs the receiver nothing and leaves them knowing
+    /// more.
     /// </para>
     /// </summary>
     public static bool WouldAccept(IGame game, Civilization proposer, Civilization receiver, Proposal proposal)
@@ -538,6 +903,8 @@ public static class DiplomacyFunctions
             Proposal.CeaseFire => attitude >= CeaseFireAttitude || standing < 0.6,
             Proposal.Peace => attitude >= PeaceAttitude && standing < 1.6,
             Proposal.Alliance => attitude >= AllianceAttitude,
+            Proposal.ShareWorldMaps => attitude >= WorldMapTradeAttitude,
+            Proposal.ExchangeKnowledge => attitude >= ExchangeAttitude,
             _ => true
         };
     }
@@ -568,6 +935,8 @@ public static class DiplomacyFunctions
         Alliance,
         DeclareWar,
         GiveGold,
-        GiveTechnology
+        GiveTechnology,
+        ShareWorldMaps,
+        ExchangeKnowledge
     }
 }

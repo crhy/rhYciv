@@ -9,6 +9,8 @@ using RhyCiv.Engine.Events;
 using RhyCiv.Engine.IO;
 using RhyCiv.Engine.Production;
 using RhyCiv.Engine.MapObjects;
+using RhyCiv.Engine.Notifications;
+using DefenseBonusKind = RhyCiv.Engine.Units.DefenseBonusKind;
 using Model.Controls;
 using Model.Controls.Civilopedia;
 using Model.Core;
@@ -87,6 +89,19 @@ public class LocalPlayer : IPlayer
     {
         if (!Reports.AnnounceOrderRestored)
         {
+            return;
+        }
+
+        // Row 33 representative: "order restored" is a simple announcement the player
+        // never answers, so with the map-overlay advanced setting on it is routed to the
+        // non-blocking map corner rather than the modal city dialog below. With the
+        // setting off, or for any event the policy treats as blocking, the helper returns
+        // null and the old popup is kept.
+        var notification = MapOverlayNotificationPolicy.TryQueueNotification("RESTORED",
+            $"{city.Name}: order restored.", Settings.MapOverlayNotificationsEnabled);
+        if (notification is not null)
+        {
+            _gameScreen.QueueMapOverlayNotification(notification);
             return;
         }
 
@@ -644,6 +659,17 @@ public class LocalPlayer : IPlayer
     }
 
     /// <summary>
+    /// A rival reached an advance before we did. The engine has written the
+    /// whole sentence: it names the discoverers once we have met them, and
+    /// leaves them in a faraway land until then.
+    /// </summary>
+    public void AdvanceDiscoveredByRival(string notice)
+    {
+        SessionLog.Record(notice);
+        _gameScreen.ShowPopup("ADVANCEDISCOVEREDBYRIVAL", replaceStrings: [notice]);
+    }
+
+    /// <summary>
     /// The anarchy after a revolution has run out and a government has to be
     /// chosen. Not answering leaves the civilisation in anarchy and asks again next
     /// turn, which is the right way round: anarchy is a state, not a deadline.
@@ -771,8 +797,23 @@ public class LocalPlayer : IPlayer
     {
         switch (proposal.Kind)
         {
+            case DiplomacyProposals.ShareWorldMaps:
+                // A computer civilisation offering to share maps is dealt with the
+                // way a gift is: the player keeps what they already believed about
+                // the world and gains the other side's picture of it. There is nothing
+                // to spend and nothing to agree to, so no dialog is opened.
+                DiplomacyFunctions.ShareWorldMaps(_gameScreen.Game, Civilization, from);
+                DiplomacyFunctions.RenewCeaseFire(_gameScreen.Game, Civilization, from);
+                DiplomacyFunctions.AdjustAttitude(Civilization, from, 10);
+                _gameScreen.StatusPanel.Update();
+                return;
             case DiplomacyProposals.GiveGold:
             case DiplomacyProposals.GiveTechnology:
+            case DiplomacyProposals.ExchangeKnowledge:
+                // Taken without being asked, as a gift is: what was put to us has
+                // already been done by the civilisation that put it, an exchange
+                // being a gift in both directions at once. What is left here is
+                // the goodwill, and the cease-fire a gift buys more time for.
                 DiplomacyFunctions.RenewCeaseFire(_gameScreen.Game, Civilization, from);
                 DiplomacyFunctions.AdjustAttitude(Civilization, from, 10);
                 _gameScreen.StatusPanel.Update();
@@ -1252,7 +1293,77 @@ public class LocalPlayer : IPlayer
 
     public void CombatHappened(CombatEventArgs combatEventArgs)
     {
+        // The event goes out first: the attack animation is driven from it, and the
+        // message is only a caption on a fight the player is already watching.
         OnUnitEvent?.Invoke(this, combatEventArgs);
+        ReportDefenseBonus(combatEventArgs);
+    }
+
+    /// <summary>The last defence worth announcing, and where it was.</summary>
+    private (Tile? Tile, DefenseBonusKind Bonus) _lastBonus;
+
+    /// <summary>
+    /// Say which of the city's defences turned an attack back.
+    /// <para>
+    /// The bonuses have always been paid -- SAM batteries, SDI defence, the coastal
+    /// guns and fighters scrambling out of a city all multiply what they protect --
+    /// but nothing said so. A stack that survived because one of them was under it
+    /// looked exactly like a stack that survived on its own strength, which is a
+    /// poor way to learn a rule the Civilopedia states.
+    /// </para>
+    /// <para>
+    /// Repeats are suppressed the way a blocked move is. The event carries a snapshot
+    /// of the defender rather than the unit, so the square stands in for the garrison
+    /// on it: the same city turning back the same kind of attack turn after turn
+    /// should not stack up popups.
+    /// </para>
+    /// </summary>
+    private void ReportDefenseBonus(CombatEventArgs combatEventArgs)
+    {
+        if (combatEventArgs.DefenseBonus == DefenseBonusKind.None)
+        {
+            return;
+        }
+
+        var tile = combatEventArgs.Defender.CurrentLocation;
+        var city = tile.CityHere;
+        var where = string.IsNullOrEmpty(city?.Name) ? "the city" : city!.Name;
+
+        var message = combatEventArgs.DefenseBonus switch
+        {
+            DefenseBonusKind.FighterScramble =>
+                $"Fighters based in {where} scrambled to meet the attack. The units under them were " +
+                "far harder to shift than they looked.",
+            DefenseBonusKind.SamBattery =>
+                $"SAM batteries in {where} strengthened the units under them against the attack from the " +
+                "air.",
+            DefenseBonusKind.MissileDefence =>
+                $"SDI defence in {where} blunted the nuclear attack on the units under it.",
+            DefenseBonusKind.CoastalFortress =>
+                $"The coastal guns in {where} answered the attack arriving by sea.",
+            _ => null
+        };
+
+        if (message == null || (_lastBonus.Tile == tile && _lastBonus.Bonus == combatEventArgs.DefenseBonus))
+        {
+            return;
+        }
+
+        _lastBonus = (tile, combatEventArgs.DefenseBonus);
+
+        var elements = new DialogElements
+        {
+            Name = "DEFENSEBONUS_DYNAMIC",
+            Title = "Defended",
+            Width = 420,
+            Button = [Labels.Ok],
+            Text = [message],
+            LineStyles = [TextStyles.Left]
+        };
+
+        CivDialog? dialog = null;
+        dialog = new CivDialog(_gameScreen.Main, elements, (_, _, _, _) => _gameScreen.CloseDialog(dialog));
+        _gameScreen.ShowDialog(dialog, stack: true);
     }
 
     private (Unit? Unit, BlockedReason Reason) _lastBlocked;

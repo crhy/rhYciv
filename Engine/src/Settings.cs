@@ -107,6 +107,14 @@ namespace RhyCiv.Engine
         /// <summary>Pre-defork name of the <see cref="GameDataPath"/> settings key.</summary>
         private const string LegacyGameDataPathKey = "Civ2Path";
 
+        /// <summary>
+        /// The settings key for the map-overlay toggle. It is stored as a disable flag
+        /// because, unlike the other advanced settings, the toggle is on by default:
+        /// the key is absent from the file until a player turns the overlay off, and an
+        /// absent key means the overlay stays on.
+        /// </summary>
+        private const string MapOverlayNotificationsDisabledKey = "MapOverlayNotificationsDisabled";
+
         // Game settings from App.config
         public static string GameDataPath { get; private set; } = string.Empty;
         
@@ -125,7 +133,14 @@ namespace RhyCiv.Engine
         /// into a changed climate is faithful to Civ II but it is not something to
         /// have happen to somebody who did not ask for it. The cheat and editor
         /// menus are development tools, and a menu bar with them on it is not the
-        /// one the game is meant to be played with.
+        /// one the game is meant to be played with. A bought unit whose turn is
+        /// already over is Civ II; letting it be moved the turn it is bought is
+        /// the rule the player asks for in #196.
+        /// </para>
+        /// <para>
+        /// Giving the units in one area their orders together is a rule the player
+        /// opts into as well: it changes the order the game walks the army in, and
+        /// Civ II's own order is what a player who has not asked should get.
         /// </para>
         /// </summary>
         public static bool GlobalWarmingEnabled { get; private set; }
@@ -136,15 +151,36 @@ namespace RhyCiv.Engine
         /// <inheritdoc cref="GlobalWarmingEnabled"/>
         public static bool EditorMenuEnabled { get; private set; }
 
+        /// <inheritdoc cref="GlobalWarmingEnabled"/>
+        public static bool BoughtUnitsMoveAtOnce { get; private set; }
+
+        /// <inheritdoc cref="GlobalWarmingEnabled"/>
+        public static bool NearbyUnitsFirstEnabled { get; private set; }
+
+        /// <summary>
+        /// Whether simple informational events are shown as a non-blocking overlay on
+        /// the map instead of interrupting play with a modal popup (Civ2-UI-Additions
+        /// row 33). It changes only how a message is displayed -- never a unit, city or
+        /// the AI -- so unlike the other advanced settings it is on by default and the
+        /// player turns it off to get the old popups back. Which events count as simple
+        /// is decided by <see cref="Notifications.MapOverlayNotificationPolicy"/>.
+        /// </summary>
+        public static bool MapOverlayNotificationsEnabled { get; private set; } = true;
+
         /// <summary>
         /// Records the advanced settings and writes them out. They persist between
         /// sessions: somebody who has turned the cheat menu on is not asked again
         /// next time they start the game.
         /// </summary>
-        public static void SetAdvancedSettings(bool globalWarming, bool cheatMenu, bool editorMenu)
+        /// <param name="nearbyUnitsFirst">Defaults to off, as every one of these does.</param>
+        public static void SetAdvancedSettings(bool globalWarming, bool cheatMenu, bool editorMenu,
+            bool boughtUnitsMoveAtOnce = false, bool nearbyUnitsFirst = false,
+            bool mapOverlayNotifications = true)
         {
             if (GlobalWarmingEnabled == globalWarming && CheatMenuEnabled == cheatMenu &&
-                EditorMenuEnabled == editorMenu)
+                EditorMenuEnabled == editorMenu && BoughtUnitsMoveAtOnce == boughtUnitsMoveAtOnce &&
+                NearbyUnitsFirstEnabled == nearbyUnitsFirst &&
+                MapOverlayNotificationsEnabled == mapOverlayNotifications)
             {
                 return;
             }
@@ -152,6 +188,9 @@ namespace RhyCiv.Engine
             GlobalWarmingEnabled = globalWarming;
             CheatMenuEnabled = cheatMenu;
             EditorMenuEnabled = editorMenu;
+            BoughtUnitsMoveAtOnce = boughtUnitsMoveAtOnce;
+            NearbyUnitsFirstEnabled = nearbyUnitsFirst;
+            MapOverlayNotificationsEnabled = mapOverlayNotifications;
             Save();
         }
 
@@ -276,6 +315,10 @@ namespace RhyCiv.Engine
             GlobalWarmingEnabled = ReadFlag(root, nameof(GlobalWarmingEnabled));
             CheatMenuEnabled = ReadFlag(root, nameof(CheatMenuEnabled));
             EditorMenuEnabled = ReadFlag(root, nameof(EditorMenuEnabled));
+            BoughtUnitsMoveAtOnce = ReadFlag(root, nameof(BoughtUnitsMoveAtOnce));
+            NearbyUnitsFirstEnabled = ReadFlag(root, nameof(NearbyUnitsFirstEnabled));
+            // Absent means the overlay is still on; only an explicit true disables it.
+            MapOverlayNotificationsEnabled = !ReadFlag(root, MapOverlayNotificationsDisabledKey);
         }
 
         /// <summary>An advanced setting, absent from the file until it is turned on.</summary>
@@ -442,6 +485,11 @@ namespace RhyCiv.Engine
             writer.WriteBoolean(nameof(GlobalWarmingEnabled), GlobalWarmingEnabled);
             writer.WriteBoolean(nameof(CheatMenuEnabled), CheatMenuEnabled);
             writer.WriteBoolean(nameof(EditorMenuEnabled), EditorMenuEnabled);
+            writer.WriteBoolean(nameof(BoughtUnitsMoveAtOnce), BoughtUnitsMoveAtOnce);
+            writer.WriteBoolean(nameof(NearbyUnitsFirstEnabled), NearbyUnitsFirstEnabled);
+            // Stored as a disable flag so the overlay's default-on state stays implicit
+            // in the file: nothing is written until a player turns it off.
+            writer.WriteBoolean(MapOverlayNotificationsDisabledKey, !MapOverlayNotificationsEnabled);
             writer.WriteStartArray(nameof(SeenTutorials));
             foreach (var tutorial in SeenTutorials)
             {
