@@ -34,6 +34,13 @@
     git history; this file describes the 0.1.x line only.
   -->
   <releases>
+    <release version="0.2.4" date="2026-12-09">
+      <description>
+        <p>Art: crisp founding splashes cut from the city paintings, settlers drawn as a small family on the move, painted coal, iron, ivory and the other special-resource markers, rivers that cross every tile edge, joined coasts with rounded shores, and whales that fit their tile.</p>
+        <p>Interface: a crisp sans font drawn at its real size, list boxes that keep their scroll bars after a resize, and the full-size city founding popup.</p>
+        <p>Stability: crash fixes for bad data, empty lists and missing art (including founding a city), clearer reports for native crashes, and corruption and waste matched to the original tables.</p>
+      </description>
+    </release>
     <release version="0.2.3" date="2026-09-24">
       <description>
         <p>Rules: barbarians are never veterans by default and never declare war (they are always at war); a cease-fire runs out after five turns unless tribute renews it; a finished building leaves production at once, and selling one pays a gold per shield.</p>
