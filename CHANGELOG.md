@@ -36,6 +36,13 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   `IndexOutOfRangeException` or a `FormatException` some time after startup, with no
   hint of which file or line to fix (#67).
 
+### Map
+
+- A resource special on grassland is painted over the grass shield instead of
+  never being drawn at all (#178). The shield and the special were an if/else
+  pair, so the bison and the rest of the grazing markers were invisible on the
+  terrain that carries them.
+
 ## [0.2.3] — 2026-09-24
 
 ### Rules
