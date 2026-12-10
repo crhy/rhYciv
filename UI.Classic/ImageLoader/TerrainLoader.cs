@@ -877,6 +877,12 @@ namespace RhyCiv.UI.Classic.ImageLoader
                 }
 
                 img.Resize(width, height);
+
+                // Cut and harden like the sea and land tiles: the painted coast
+                // feathers its own edge, and over the black view canvas those
+                // half-transparent pixels are a dark bleed along the shore.
+                ApplyDiamondAlpha(img);
+
                 tiles[i] = new MemoryStorage(img, $"CoastMarch-{i}-{terrain.RenderScale}");
             }
 
@@ -1349,7 +1355,11 @@ namespace RhyCiv.UI.Classic.ImageLoader
         /// edge, kept a pixel or two oversized so neighbouring tiles overlap
         /// along the join instead of leaving the view canvas showing through.
         /// A soft edge here bled the darker photo pixels just outside the
-        /// diamond into a visible outline once the tile was drawn.
+        /// diamond into a visible outline once the tile was drawn. Inside the
+        /// diamond the painting is made solid: a feathered pixel reads over the
+        /// black view canvas as a dark bleed, so it is snapped fully opaque, and
+        /// a transparent hole straight through to the canvas is filled from the
+        /// nearest opaque pixel of the same painting.
         /// </summary>
         private static void ApplyDiamondAlpha(Image image)
         {
@@ -1359,26 +1369,102 @@ namespace RhyCiv.UI.Classic.ImageLoader
             // ~1.5px of outward dilation in the taxicab distance field.
             var dilate = 3.0 / height;
 
-            for (var y = 0; y < height; y++)
+            unsafe
             {
-                var ny = (y + 0.5) / height * 2.0 - 1.0;
-                for (var x = 0; x < width; x++)
+                // LoadColors hands back a freshly allocated copy of the pixels,
+                // so the mirror below is this routine's only source of truth and
+                // every changed pixel goes back to the image through DrawPixel.
+                var loaded = image.LoadColors();
+                var pixels = loaded.ToArray();
+                var inside = new bool[pixels.Length];
+                var changed = new List<int>();
+
+                for (var y = 0; y < height; y++)
                 {
-                    var nx = (x + 0.5) / width * 2.0 - 1.0;
-
-                    // Taxicab distance from tile centre: 1.0 on the diamond edge.
-                    var d = Math.Abs(nx) + Math.Abs(ny);
-                    if (d <= 1.0 + dilate)
+                    var ny = (y + 0.5) / height * 2.0 - 1.0;
+                    for (var x = 0; x < width; x++)
                     {
-                        continue;
-                    }
+                        var nx = (x + 0.5) / width * 2.0 - 1.0;
 
-                    var src = image.GetColor(x, y);
-                    if (src.A != 0)
-                    {
-                        image.DrawPixel(x, y, new Color(src.R, src.G, src.B, (byte)0));
+                        // Taxicab distance from tile centre: 1.0 on the diamond edge.
+                        var d = Math.Abs(nx) + Math.Abs(ny);
+                        var index = y * width + x;
+                        var src = pixels[index];
+
+                        if (d <= 1.0 + dilate)
+                        {
+                            inside[index] = true;
+                            if (src.A > 0 && src.A < 255)
+                            {
+                                pixels[index] = new Color(src.R, src.G, src.B, byte.MaxValue);
+                                changed.Add(index);
+                            }
+                        }
+                        else if (src.A != 0)
+                        {
+                            pixels[index] = new Color(src.R, src.G, src.B, (byte)0);
+                            changed.Add(index);
+                        }
                     }
                 }
+
+                FillDiamondHoles(pixels, width, height, inside, changed);
+
+                foreach (var index in changed)
+                {
+                    var c = pixels[index];
+                    image.DrawPixel(index % width, index / width, c);
+                }
+
+                Image.UnloadColors(loaded);
+            }
+        }
+
+        /// <summary>
+        /// Spreads the colour of every opaque pixel inside the diamond into the
+        /// transparent holes beside it, so no pixel of the tile can show the
+        /// black view canvas through a gap in the painting.
+        /// </summary>
+        private static void FillDiamondHoles(Color[] pixels, int width, int height,
+            bool[] inside, List<int> changed)
+        {
+            var queue = new Queue<int>();
+            for (var index = 0; index < pixels.Length; index++)
+            {
+                if (inside[index] && pixels[index].A == 255)
+                {
+                    queue.Enqueue(index);
+                }
+            }
+
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                var x = current % width;
+                var y = current / width;
+
+                void Spread(int nx, int ny)
+                {
+                    if (nx < 0 || ny < 0 || nx >= width || ny >= height)
+                    {
+                        return;
+                    }
+
+                    var neighbour = ny * width + nx;
+                    if (!inside[neighbour] || pixels[neighbour].A != 0)
+                    {
+                        return;
+                    }
+
+                    pixels[neighbour] = pixels[current];
+                    changed.Add(neighbour);
+                    queue.Enqueue(neighbour);
+                }
+
+                Spread(x + 1, y);
+                Spread(x - 1, y);
+                Spread(x, y + 1);
+                Spread(x, y - 1);
             }
         }
 

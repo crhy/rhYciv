@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the river tiles and river mouths from the painted river in rhYcivtextures.
+"""Draw the river tiles and river mouths.
 
 Background
 ----------
@@ -15,9 +15,13 @@ spoke (every spoke a different slice, so the banks became orange stripes) or
 dropped whole painted scenes onto tiles (nothing joined up). This one keeps the
 painting and bends it:
 
-- `riverwide4.png` is a straight painted channel with its banks. It is
-  straightened into a rectangle (see painted_strip.py) and made periodic along
-  its length, so it can run through any number of tiles.
+- The painted channel is a straight, periodic rectangle: u runs along it, v
+  across it, one bank mirrored. The painted strip it was drawn from
+  (`riverwide4.png`) is lost, so the rectangle is reconstructed from the
+  committed straight-channel tile (`river_mask_05_1.png`: the channel running
+  from the NE edge to the SW edge, one period) -- every texel is read back
+  through the same mapping the tile was drawn with, so the regenerated tiles
+  carry the same painting.
 - Every tile's river runs through the midpoints of the edges it crosses, and
   leaves each edge at right angles. A tile with two connections draws one smooth
   curve from edge to edge; three or four meet at the centre.
@@ -25,10 +29,14 @@ painting and bends it:
   two banks are mirror images, so the pixels either side of a tile edge are the
   same pixels whatever shape the two tiles have. Neighbouring tiles join without
   a seam.
+- Past the waterline the banks are no longer an opaque band pasted on the
+  terrain: they fade out towards their outer edge, so the terrain shows through
+  and the bank reads as damp ground blending into it.
 
 River mouths are drawn on the sea tile and carry the channel through the beach
 the coast draws there (prepare_coast_tiles.py), widening and fading into the
-shallows.
+shallows. Over the sea there are no banks -- only the water, fading smoothly on
+every side, so nothing draws a hard line across the mouth.
 
 Output
 ------
@@ -37,7 +45,7 @@ river_mouth_<ne|se|sw|nw>.png, 512x256 (the 64x32 tile at 8x).
 
 Usage
 -----
-    python3 scripts/prepare_river_overlays.py [--source ~/rhYcivtextures/rivers] [--preview out.png]
+    python3 scripts/prepare_river_overlays.py [--preview out.png]
 """
 
 from __future__ import annotations
@@ -49,12 +57,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from painted_strip import Strip, bilinear
+from painted_strip import bilinear
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 OUT = REPOSITORY / "RaylibUI" / "FOSSart" / "Terrain" / "Overlays" / "Rivers"
-DEFAULT_SOURCE = Path.home() / "rhYcivtextures" / "rivers"
-STRIP_NAME = "riverwide4.png"
+# The committed straight-channel tile the painted rectangle is read back from:
+# the channel from the NE edge to the SW edge at the stream gauge.
+SOURCE_TILE = OUT / "river_mask_05_1.png"
 
 WIDTH, HEIGHT = 512, 256
 CENTRE = np.array([256.0, 256.0])
@@ -79,9 +88,26 @@ SOURCE_FADE = 220.0
 
 # Half-width of the water on the map, in ground px, for each gauge. The tile's
 # edge is 362 ground px long. The steps are small: neighbouring tiles are
-# usually a gauge apart and meet at their own widths.
-BANDS = [("trickle", 24.0), ("stream", 31.0), ("river", 39.0), ("estuary", 48.0)]
-LEGACY_BAND = 1
+# usually a gauge apart and meet at their own widths. The water is narrower
+# than the first cut -- a wide opaque band read as pasted on the terrain.
+BANDS = [("trickle", 17.0), ("stream", 26.0), ("river", 30.0), ("estuary", 34.0)]
+# The unbanded picture -- the fallback when the banded art is not installed,
+# and the picture the river checks read the mouths against -- is the estuary
+# gauge, so it and the mouths sample the channel at the same scale and agree
+# at every edge.
+LEGACY_BAND = 3
+# The committed tiles were drawn at the stream gauge's half-width; the
+# reconstruction reads them back at that width whatever BANDS say now.
+RECON_HALF_WIDTH = 31.0
+
+# Past the waterline the bank's alpha fades towards its outer edge, down to
+# this fraction, so the terrain shows through and the bank reads as damp
+# ground blending into it instead of a band laid on top.
+BANK_ALPHA = 0.45
+
+# How far the reconstruction may drift from the source tile's alpha before the
+# generator refuses to run (see build()).
+GUARD_DRIFT = 12.0
 
 # The slant, in radians, at which every river crosses every tile edge.
 CROSSING = 0.42
@@ -102,28 +128,60 @@ def diamond(gx: np.ndarray, gy: np.ndarray) -> np.ndarray:
     return (edge <= 1.0 + 6.0 / 256.0).astype(np.float64)
 
 
-class Texture:
-    """The painted channel as a periodic rectangle: u in [0, 1), v >= 0."""
+def channel_at(points: np.ndarray, cumulative: np.ndarray,
+               s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The curve's position and unit tangent at these arc lengths."""
+    tangent = np.gradient(points, axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
+    pos = np.stack([np.interp(s, cumulative, points[:, 0]),
+                    np.interp(s, cumulative, points[:, 1])], axis=-1)
+    tang = np.stack([np.interp(s, cumulative, tangent[:, 0]),
+                     np.interp(s, cumulative, tangent[:, 1])], axis=-1)
+    tang /= np.linalg.norm(tang, axis=-1, keepdims=True)
+    return pos, tang
 
-    def __init__(self, strip: Strip, nu: int = 1536, nv: int = 256):
-        start = strip.u_range[0] + 90.0
-        if start + SOURCE_PERIOD + SOURCE_FADE > strip.u_range[1] - 60.0:
-            raise SystemExit("the painted strip is too short for one period")
-        u = (np.arange(nu) + 0.5) / nu * SOURCE_PERIOD
-        v = (np.arange(nv) + 0.5) / nv * SOURCE_EDGE
-        uu, vv = np.meshgrid(u, v)
-        # One bank only, mirrored: the channel then looks the same from either
-        # side, which is what lets any two tiles meet whichever way they run.
-        rgb, alpha = strip.sample(start + uu, vv)
-        # Close the loop: the first stretch is blended with the painting just
-        # past the period's end, which is what the last stretch runs into.
-        rgb2, alpha2 = strip.sample(start + SOURCE_PERIOD + uu, vv)
-        blend = np.clip(uu / SOURCE_FADE, 0.0, 1.0)
-        blend = blend * blend * (3 - 2 * blend)
-        self.rgb = rgb2 * (1 - blend[..., None]) + rgb * blend[..., None]
-        self.alpha = alpha2 * (1 - blend) + alpha * blend
-        feather = np.clip((SOURCE_EDGE - vv) / SOURCE_FEATHER, 0.0, 1.0)
-        self.alpha = self.alpha * feather * feather
+
+class Texture:
+    """The painted channel as a periodic rectangle: u in [0, 1), v >= 0.
+
+    The painted strip the tiles were originally drawn from is lost, so the
+    rectangle is reconstructed from the committed straight-channel tile
+    (``river_mask_05_1.png``: the channel from the NE edge to the SW edge, one
+    period). Every texel is read back through the same mapping the tile was
+    drawn with -- the position along the channel and the distance from it --
+    taken from whichever side of the channel lies inside the tile's diamond,
+    so the regenerated tiles carry the same painting, resampled once.
+    """
+
+    def __init__(self, tile: Image.Image, nu: int = 1024, nv: int = 192):
+        scale = RECON_HALF_WIDTH / SOURCE_WATER
+        period = SOURCE_PERIOD * scale
+        points = curve_points(ENDPOINTS["ne"], ENDPOINTS["sw"],
+                              crossing(ENDPOINTS["ne"]), crossing(ENDPOINTS["sw"]), 0.42)
+        segment = np.diff(points, axis=0)
+        cumulative = np.concatenate([[0.0], np.cumsum(np.hypot(segment[:, 0], segment[:, 1]))])
+        length = float(cumulative[-1])
+        cycles = max(1, round(length / period))
+        # u in periods, v across the channel in the painting's ground px.
+        uu, vv = np.meshgrid((np.arange(nu) + 0.5) / nu,
+                             (np.arange(nv) + 0.5) / nv * SOURCE_EDGE)
+        pos, tang = channel_at(points, cumulative, uu * length / cycles)
+        normal = np.stack([-tang[..., 1], tang[..., 0]], axis=-1)
+        data = np.asarray(tile.convert("RGBA")).astype(np.float64)
+        rgb = np.zeros((nv, nu, 3))
+        alpha = np.zeros((nv, nu))
+        best = np.full((nv, nu), -1.0)
+        for side in (1.0, -1.0):
+            gx = pos[..., 0] + side * normal[..., 0] * (vv * scale)
+            gy = pos[..., 1] + side * normal[..., 1] * (vv * scale)
+            c = bilinear(data, gx, gy / 2.0)
+            a = c[..., 3] / 255.0
+            take = a > best
+            rgb[take] = c[take, :3]
+            alpha[take] = a[take]
+            best = np.where(take, a, best)
+        self.rgb = rgb
+        self.alpha = alpha
         self.nu, self.nv = nu, nv
 
     def sample(self, u: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -135,6 +193,12 @@ class Texture:
         colour = bilinear(rgb, x, y)
         a = bilinear(alpha, x, y) * (v < SOURCE_EDGE)
         return colour, a
+
+
+def bank_fade(v: np.ndarray) -> np.ndarray:
+    """The bank's alpha past the waterline, fading towards its outer edge."""
+    ramp = np.clip((SOURCE_EDGE - v) / (SOURCE_EDGE - SOURCE_WATER), 0.0, 1.0)
+    return np.where(v > SOURCE_WATER, BANK_ALPHA + (1.0 - BANK_ALPHA) * ramp, 1.0)
 
 
 def rotate(vector: np.ndarray, angle: float) -> np.ndarray:
@@ -238,7 +302,7 @@ def build_fields(gx: np.ndarray, gy: np.ndarray) -> dict:
 
 
 def river_tile(texture: Texture, fields: dict, mask: int, half_width: float,
-               gx: np.ndarray, gy: np.ndarray) -> Image.Image:
+               gx: np.ndarray, gy: np.ndarray, with_bank_fade: bool = True) -> Image.Image:
     scale = half_width / SOURCE_WATER          # map px per source px
     period = SOURCE_PERIOD * scale             # one loop of the painting on the map
     connected = [FOUR[bit] for bit in range(4) if mask & (1 << bit)]
@@ -274,32 +338,35 @@ def river_tile(texture: Texture, fields: dict, mask: int, half_width: float,
         u_best = np.where(closer, u, u_best)
 
     rgb, alpha = texture.sample(u_best, best)
+    if with_bank_fade:
+        alpha = alpha * bank_fade(best)
     alpha = alpha * diamond(gx, gy)
     return to_image(rgb, alpha)
 
 
-def mouth_tile(texture: Texture, direction: str, gx: np.ndarray, gy: np.ndarray) -> Image.Image:
+def mouth_tile(texture: Texture, fields: dict, direction: str,
+               gx: np.ndarray, gy: np.ndarray) -> Image.Image:
     """Drawn on the sea tile: the estuary carried through the beach and out.
 
-    Straight in from the edge's midpoint, widening, its banks giving out first
-    and then the water itself fading into the shallows.
+    Along the same channel curve the river tile draws through this edge, and at
+    the same painting position (the curve's position wraps just as the tile's
+    does), so the two pictures agree where they meet. The mouth widens from the
+    edge's midpoint and gives out into the shallows, fading smoothly on every
+    side at once -- water and banks together, so nothing draws a hard line
+    across the mouth. The widening only starts once the channel is clear of the
+    edge, and the fade is done before the curve reaches the tile's centre, which
+    is what keeps the channel a channel rather than a blob.
     """
-    half_width = BANDS[-1][1]
-    scale = half_width / SOURCE_WATER
-    start = ENDPOINTS[direction]
-    inward = CENTRE - start
-    unit = inward / np.hypot(*inward)
-    rx, ry = gx - start[0], gy - start[1]
-    s = rx * unit[0] + ry * unit[1]
-    lateral = np.abs(-rx * unit[1] + ry * unit[0])
-    flare = 1.0 + 1.3 * np.clip(s / 120.0, 0.0, 1.0) ** 1.6
-    v = lateral / (scale * flare)
-    u = np.maximum(s, 0.0) / (SOURCE_PERIOD * scale)
+    field = fields[direction]
+    scale = BANDS[-1][1] / SOURCE_WATER
+    s = field.along
+    flare = 1.0 + 1.3 * np.clip((s - 20.0) / 100.0, 0.0, 1.0) ** 1.6
+    v = field.distance / (scale * flare)
+    u = s / (SOURCE_PERIOD * scale)
     rgb, alpha = texture.sample(u, v)
-    bank = v > SOURCE_WATER * 0.92
-    fade_bank = np.clip((75.0 - s) / 30.0, 0.0, 1.0)
-    fade_water = np.clip((125.0 - s) / 55.0, 0.0, 1.0)
-    alpha = alpha * np.where(bank, fade_bank, fade_water) * (s >= -1.0)
+    fade = np.clip((135.0 - s) / 70.0, 0.0, 1.0)
+    fade = fade * fade * (3 - 2 * fade)
+    alpha = alpha * bank_fade(v) * fade
     alpha = alpha * diamond(gx, gy)
     return to_image(rgb, alpha)
 
@@ -309,17 +376,25 @@ def to_image(rgb: np.ndarray, alpha: np.ndarray) -> Image.Image:
     return Image.fromarray(data, "RGBA")
 
 
-def find_source(directory: Path) -> Path:
-    for path in directory.glob("*.png"):
-        if path.name.lower() == STRIP_NAME:
-            return path
-    raise SystemExit(f"no {STRIP_NAME} in {directory}")
-
-
-def build(source: Path, preview: Path | None) -> int:
-    texture = Texture(Strip(find_source(source)))
+def build(preview: Path | None) -> int:
+    source = Image.open(SOURCE_TILE).convert("RGBA")
+    texture = Texture(source)
     gx, gy = ground_grid()
     fields = build_fields(gx, gy)
+
+    # The reconstruction reads the source tile back through the mapping it was
+    # drawn with; check that it really does, so a re-run after the tiles have
+    # been regenerated cannot quietly draw from the wrong gauge.
+    check = np.asarray(river_tile(texture, fields, 0b0101, RECON_HALF_WIDTH, gx, gy,
+                                  with_bank_fade=False))
+    shipped = np.asarray(source)
+    on_art = (shipped[..., 3] > 0) | (check[..., 3] > 0)
+    drift = float(np.abs(check[..., 3] - shipped[..., 3])[on_art].mean())
+    if drift > GUARD_DRIFT:
+        raise SystemExit(
+            f"{SOURCE_TILE.name} does not match the reconstruction (mean alpha "
+            f"drift {drift:.1f} on its art); it has probably already been "
+            f"regenerated -- restore it from git history before re-running")
 
     images: dict[str, Image.Image] = {}
     for band, (_, half_width) in enumerate(BANDS):
@@ -329,7 +404,7 @@ def build(source: Path, preview: Path | None) -> int:
             if band == LEGACY_BAND:
                 images[f"river_mask_{mask:02d}.png"] = image
     for direction in FOUR:
-        images[f"river_mouth_{direction}.png"] = mouth_tile(texture, direction, gx, gy)
+        images[f"river_mouth_{direction}.png"] = mouth_tile(texture, fields, direction, gx, gy)
 
     OUT.mkdir(parents=True, exist_ok=True)
     for name, image in images.items():
@@ -391,10 +466,9 @@ def write_preview(images: dict[str, Image.Image], target: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--preview", type=Path)
     args = parser.parse_args()
-    return build(args.source, args.preview)
+    return build(args.preview)
 
 
 if __name__ == "__main__":

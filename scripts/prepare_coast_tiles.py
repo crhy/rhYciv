@@ -55,7 +55,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from painted_strip import bilinear
 
@@ -246,15 +246,44 @@ class Sea:
     """
 
     def __init__(self, path: Path):
-        source = np.asarray(Image.open(path).convert("RGB")).astype(np.float64)
-        self.source = source
-        self.mean = source[source.sum(axis=2) > 30].mean(axis=0)
-        height, width = source.shape[:2]
+        image = Image.open(path).convert("RGB")
+        original = np.asarray(image).astype(np.float64)
+        self.mean = original[original.sum(axis=2) > 30].mean(axis=0)
+        height, width = original.shape[:2]
         self.w_vertex = np.array([0.0, height / 2.0])
         self.a = np.array([width / 2.0, height / 2.0])     # W -> S
         self.b = np.array([width / 2.0, -height / 2.0])    # W -> N
         # Screen px of one tile step, in the source's own pixels.
         self.tile_step_scale = (width / 2.0) / (SEA_PERIOD * 256.0)
+        # The diamond is scaled up about fourfold to span the block of tiles,
+        # which smooths the painting's own ripples away into soft blobs; the
+        # source is sharpened before sampling so the water keeps its fine
+        # detail at the drawing zoom. The blend rescale then turns the wider
+        # deviations into a small colour drift, measured over the block and
+        # cancelled here so the sea keeps its colour.
+        self.centre = np.zeros(3)
+        self.source = original
+        sharpened = np.asarray(
+            image.filter(ImageFilter.UnsharpMask(radius=1.0, percent=100))
+        ).astype(np.float64)
+        # Cancelled over the whole block, so no tile ends up noticeably lighter
+        # or darker than the painted sea it came from.
+        drift = np.zeros(3)
+        for i in range(SEA_PERIOD):
+            for j in range(SEA_PERIOD):
+                drift += self._tile_mean(original, i, j) - self._tile_mean(sharpened, i, j)
+        self.centre = drift / (SEA_PERIOD * SEA_PERIOD)
+        self.source = sharpened
+
+    def _tile_mean(self, source: np.ndarray, i: int = 0, j: int = 0) -> np.ndarray:
+        """Mean colour of tile (i, j) drawn from `source`."""
+        saved = self.source
+        self.source = source
+        try:
+            rgb = np.asarray(self.tile(i, j).convert("RGB")).astype(np.float64)
+        finally:
+            self.source = saved
+        return rgb.mean(axis=(0, 1))
 
     def ripple(self, sx: np.ndarray, sy: np.ndarray) -> np.ndarray:
         """The sea's own swells, periodic over the whole block of tiles.
@@ -300,7 +329,7 @@ class Sea:
         rgb = self.mean + total / np.sqrt(np.maximum(weights_sq, 1e-6))[..., None]
         # The blend is invariant under a half-period shift, so the painting alone
         # repeats every SEA_PERIOD / 2 tiles; the ripple breaks that up.
-        return rgb + SEA_CONTRAST * self.ripple(sx, sy)[..., None]
+        return rgb + self.centre + SEA_CONTRAST * self.ripple(sx, sy)[..., None]
 
     def tile(self, i: int, j: int) -> Image.Image:
         ys, xs = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float64)
