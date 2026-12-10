@@ -21,7 +21,9 @@ void main()
     // Convert texel color to grayscale using NTSC conversion weights
     float gray = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114));
 
-    // Calculate final fragment color
-    //finalColor = vec4(gray, gray, gray, texelColor.a);
-    finalColor = vec4(.529, .529, .529, texelColor.a);
+    // Calculate final fragment color. The flat fill that used to sit here drew
+    // every sleeping unit as one undifferentiated grey blob, which read as a
+    // missing sprite rather than an asleep one; the real luminance keeps the
+    // unit recognizable while still reading as grey.
+    finalColor = vec4(gray, gray, gray, texelColor.a);
 }

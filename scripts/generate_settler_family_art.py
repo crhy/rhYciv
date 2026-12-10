@@ -197,10 +197,45 @@ def apply_hand_edges(img):
     return Image.fromarray(np.clip(merged, 0, 255).astype(np.uint8))
 
 
+# How the reframed family is placed on the canvas. The other unit art runs
+# nearly edge to edge with its feet near the bottom (warriors 28px of air below,
+# chariot 3px, horsemen 55px); the family is set down the same way.
+REFRAME_WIDTH = 290
+REFRAME_BOTTOM_GAP = 28
+
+
+def reframe(img):
+    """Fit the family to the canvas the way the rest of the unit art is framed.
+
+    The family is a wide, low procession. Left at composition scale its drawn
+    content is 216x147 in the middle of the 300x300 canvas, and every consumer
+    that fits the whole canvas - the map, city windows, status panels - draws it
+    at little more than half the height of the taller units, which is how the
+    rc1 screenshot came to show the settler as a tiny icon. Crop to the drawn
+    content, scale it up to nearly fill the canvas width (the width the other
+    wide units run at), and set it down with the feet near the bottom.
+    """
+    bounds = img.getchannel("A").getbbox()
+    if bounds is None:
+        return img
+
+    content = img.crop(bounds)
+    scale = REFRAME_WIDTH / content.width
+    content = content.resize((REFRAME_WIDTH, max(1, round(content.height * scale))),
+                             Image.Resampling.LANCZOS)
+
+    out = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    x = (CANVAS - content.width) // 2
+    y = CANVAS - REFRAME_BOTTOM_GAP - content.height
+    out.alpha_composite(content, (x, y))
+    return out
+
+
 def main() -> int:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT
     img = compose()
     img = apply_hand_edges(img)
+    img = reframe(img)
     # keep it keyed on a fully transparent background: alpha at (0,0) is 0
     a = np.array(img)
     a[0, 0, 3] = 0
