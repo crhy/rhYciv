@@ -21,6 +21,14 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Fixed
 
+- Windows no longer open huge on high-resolution screens. Popups are sized to
+  their own content and bounded to 60% of the screen across and 70% down, so a
+  two-line message stays a two-line message instead of stretching to the size of
+  the window; a picture that would not fit — the 900px founding splash at its
+  old 2x scale, taller than the screen — is scaled into the popup's bounds and
+  laid beside the text rather than stranding the art low and the text high. The
+  city window opens at the Civ II proportions it was designed at (636x421), not
+  at 1.5x that; the player can still grow it with the expand button (rq02).
 - The goody-hut barbarian horde's size (#161: always a pair on Villages Only
   and Roving Bands, three on Restless Tribes and Raging Hordes) is now pinned
   by a regression test, so the lone-warrior regression cannot come back.
