@@ -57,11 +57,16 @@ public class CivDialog : DynamicSizingDialog
 
     private static int RequestedWidth(Main host, DialogElements d)
     {
+        // No popup is wider than the screen's fraction, whatever it asks for
+        // (rq02 -- popups used to open at a size scaled with the window).
+        var screenCap = PopupSizing.MaxWidth(DisplayScale.Width);
+
         if (!IsMessageLayout(d))
         {
-            return d.Width == null
+            var requested = d.Width == null
                 ? host.ActiveInterface.DefaultDialogWidth
                 : (int)(1.5 * d.Width);
+            return Math.Min(requested, screenCap);
         }
 
         // A comfortable measure, but never narrower than a line that is not allowed
@@ -86,7 +91,7 @@ public class CivDialog : DynamicSizingDialog
             }
         }
 
-        return Math.Min(width, Math.Max(320, DisplayScale.Width - 48));
+        return Math.Min(width, Math.Max(320, screenCap));
     }
 
     public CivDialog(Main host, DialogElements dialog, Action<string, int, IList<bool>?, IDictionary<string, string>?> handleButtonClick) :

@@ -96,13 +96,35 @@ public class DynamicSizingDialog : BaseDialog
             imageBox.Width = maxSideImageWidth;
             imageWidth = maxSideImageWidth;
         }
+
+        // A picture taller than the room the dialog may take is scaled down
+        // into that room instead of dragging the window off the screen. The
+        // 900px founding splash at the dialog's 2x scale used to make the
+        // FOUNDED popup about 1800px tall -- taller than the screen -- with
+        // the art centred in that impossible column and the text stranded at
+        // the top (rq02).
+        if (imageBox != null)
+        {
+            var imageCap = PopupSizing.MaxHeight(height) - LayoutPadding.Top - LayoutPadding.Bottom;
+            if (imageCap > 0 && imageBox.GetPreferredHeight() > imageCap)
+            {
+                imageBox.ScaleToFit(imageWidth, imageCap);
+                imageWidth = imageBox.Width;
+            }
+        }
+
         int maxTextWidth = 0;
         var labels = _innerPanel.Controls.OfType<LabelControl>();
         if (labels.Any())
         {
             maxTextWidth = labels.Max(c => c.Width);
         }
-        _innerPanel.Width = Math.Max(_headerLabel?.Width ?? 0 - PaddingSide, imageWidth + Math.Max(maxTextWidth, _requestedWidth));
+        // The popup is its content's size, bounded by the screen's fraction:
+        // a wide request is capped rather than opened at the size of the
+        // window (rq02 -- popups used to scale with the window, not content).
+        var requestedInnerWidth = Math.Max(_headerLabel?.Width ?? 0 - PaddingSide,
+            imageWidth + Math.Max(maxTextWidth, _requestedWidth));
+        _innerPanel.Width = Math.Min(requestedInnerWidth, Math.Max(1, PopupSizing.MaxWidth(width) - PaddingSide));
 
         // Beside a portrait the text is centred in whatever the right-hand side
         // has come to, not in the column it was wrapped for (#183).
@@ -139,6 +161,24 @@ public class DynamicSizingDialog : BaseDialog
         if (imageBox != null && _innerPanel.Height < imageBox.GetPreferredHeight())
         {
             _maxHeight = imageBox.GetPreferredHeight();
+        }
+
+        // The auto-fit never grows the window past the screen's fraction:
+        // content longer than that scrolls inside the panel instead of
+        // stretching the window (rq02). A single row taller than the cap is
+        // still shown -- the panel scrolls it -- so the smallest dialog is
+        // one row whatever the screen. The player's own dragged height below
+        // is their choice and is not capped by the fraction.
+        var contentCap = PopupSizing.MaxHeight(height) - LayoutPadding.Top - LayoutPadding.Bottom;
+        if (contentCap > 0 && _maxHeight > contentCap)
+        {
+            _innerPanel.MaxControlRows = _innerPanel.TableLayout.MaxRowsWithin(0, contentCap);
+            _innerPanel.OnResize();
+            _maxHeight = _innerPanel.Height;
+            if (imageBox != null && _maxHeight < imageBox.GetPreferredHeight())
+            {
+                _maxHeight = imageBox.GetPreferredHeight();
+            }
         }
 
         // A hand-sized advisor. When the player has set a manual content height it wins

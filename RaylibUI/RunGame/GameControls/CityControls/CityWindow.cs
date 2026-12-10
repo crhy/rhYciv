@@ -29,7 +29,11 @@ public class CityWindow : BaseDialog
     private readonly Button _shrinkIcon, _expandIcon, _exitIcon;
     private readonly IUserInterface _active;
     private readonly int _iconW, _iconH;
-    private float _scale = 1.5f;  // scale city window size (1=normal, 1.5=large)
+    // The city window opens at the size it was designed at -- the Civ II
+    // proportions the standalone layout states (636x421) -- not at 1.5x that,
+    // which opened it at half the width of a 1080p-class screen (rq02). The
+    // player can still grow it to 1.5x with the expand button.
+    private float _scale = 1.0f;  // scale city window size (1=designed, 1.5=large)
     private bool _backdropResolved;
     private Raylib_CSharp.Images.Image? _backdrop;
     private const float _scaleMax = 1.5f;

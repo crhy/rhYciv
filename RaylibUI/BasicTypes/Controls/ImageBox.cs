@@ -152,6 +152,32 @@ public class ImageBox : BaseControl
         }
     }
 
+    /// <summary>
+    /// Scale this box down so every picture fits a slot, never up, and return
+    /// the scale it now draws at. The dialog's height cap uses it: a picture
+    /// taller than the room the dialog may take is scaled into that room
+    /// instead of dragging the window off the screen (rq02). The pictures keep
+    /// their positions -- this is a size change, not a rearrangement.
+    /// </summary>
+    public float ScaleToFit(int slotWidth, int slotHeight)
+    {
+        var sources = Image.Where(img => img is not null).ToList();
+        if (sources.Count == 0 || slotWidth <= 0 || slotHeight <= 0)
+        {
+            return _scale;
+        }
+
+        var rawWidth = sources.Max(img => Images.GetImageWidth(img, _active));
+        var rawHeight = sources.Max(img => Images.GetImageHeight(img, _active));
+        var fit = PopupSizing.FitScale(rawWidth, rawHeight, slotWidth, slotHeight);
+        if (fit < _scale)
+        {
+            Scale = fit;
+        }
+
+        return fit;
+    }
+
     private int _width;
     public override int Width
     {
