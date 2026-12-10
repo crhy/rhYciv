@@ -24,6 +24,14 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 - The goody-hut barbarian horde's size (#161: always a pair on Villages Only
   and Roving Bands, three on Restless Tribes and Raging Hordes) is now pinned
   by a regression test, so the lone-warrior regression cannot come back.
+- Diamond tiles no longer show black triangles along their edges near coasts and
+  at the map edge: every composed tile is opaque across its whole diamond.
+  Semi-transparent pixels inside the diamond are hardened to opaque, transparent
+  holes are filled from the nearest opaque pixel, and the coast-march overlay is
+  cut to the diamond like every other overlay. A test composes every terrain
+  base, shore mask and river tile at three scales through the real loader and
+  asserts no transparent or semi-transparent pixel survives inside the diamond
+  (rhY's 0.2.4 rc1 feedback, 2026-12-09).
 
 ### Happiness
 
@@ -48,6 +56,19 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   at the colour it had so land, river and ocean stay distinguishable, and
   `scripts/check_background_art.py` fails the gate if a flat placeholder comes
   back (#3).
+- The ocean keeps its fine detail at the map's zoom instead of reading as a
+  magnified blur: the sea tiles are sharpened before the diamond blend samples
+  them, and the blend's colour drift is cancelled across each 8x8 block, so the
+  water's high-frequency detail roughly doubles (std 4.4 to 7.2) with its hue
+  unchanged to within a degree and its seams still joining (rhY's 0.2.4 rc1
+  feedback, 2026-12-09).
+- Rivers are narrower, with banks that blend into the terrain instead of a band
+  laid over it, and no dashed line across the mouth: the painted channel is
+  reconstructed as a periodic rectangle from the committed straight-channel
+  tile, every gauge draws a slimmer waterway, past the waterline the banks fade
+  towards their outer edge so the ground shows through, and river mouths fade
+  water and banks together on every side along the same channel curve the river
+  tile draws (rhY's 0.2.4 rc1 feedback, 2026-12-09).
 
 ### Interface
 
