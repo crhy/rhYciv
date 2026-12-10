@@ -366,19 +366,45 @@ public class MapControl : BaseControl
     }
 
     // City name and population size on the map. The number is deliberately close to
-    // the name rather than two thirds of it. Sized to be read at 1080p rather than
-    // to match the tiles: a label is an annotation, not part of the scene, and one
-    // that keeps pace with the zoom ends up wider than the city it names -- at a
-    // close zoom "Carthago" was drawn three times the width of Carthage.
+    // the name rather than two thirds of it.
     //
-    // So they grow only over the first few steps of zoom, where the tiles are small
-    // enough that a fixed label would crowd them, and hold from there.
+    // Civ II keeps a city's name about the width of the city it labels: the label
+    // is an annotation on the tile, not a banner over the scene. The old sizing
+    // floored the name at 20 and froze it from zoom 2 up, so at the default zoom a
+    // long name ran to more than twice the tile width - the rc1 screenshot has
+    // "Avaricum" drawn very large beside its city. Now the name is fitted to what
+    // is left of a fixed multiple of the city's drawn width after the population
+    // box and the gap, so the whole label stays proportional to the tile at every
+    // zoom, down to the fitted floor.
     //
     // 28/23 was reported as too big (#120) after 22/18 with a floor of 16 had been
-    // reported as unreadable (#38); 24/19 on the same floors sits between the two.
+    // reported as unreadable (#38); the width fit replaces that tug-of-war with a
+    // proportion, and the zoom cap still keeps close zoom from magnifying the
+    // preferred size.
     private const int CityNameFontBase = 24;
     private const int CitySizeFontBase = 19;
     private const int MapLabelZoomCap = 2;
+
+    // The whole label - name plus population box - may take this multiple of the
+    // city's drawn footprint. The city sprite and the tile share the same logical
+    // width, so this is a tile proportion.
+    private const float CityLabelWidthInTiles = 1.5f;
+
+    /// <summary>
+    /// The name's preferred font size at a zoom: it tracks the zoom over the first
+    /// steps and then holds. The width fit in <see cref="Draw"/> may still shrink
+    /// it; it never grows past the held size.
+    /// </summary>
+    internal static int CityLabelPreferredFontSize(int zoom) =>
+        CityNameFontBase.ZoomScale(Math.Clamp(zoom, 0, MapLabelZoomCap));
+
+    /// <summary>
+    /// The width the whole city label may take at a zoom: a fixed multiple of the
+    /// city's drawn footprint, so the label scales with the tile it annotates
+    /// instead of freezing while the tile moves.
+    /// </summary>
+    internal static float CityLabelWidthBudget(Vector2 logicalSize, int zoom) =>
+        logicalSize.X.ZoomScale(zoom) * CityLabelWidthInTiles;
 
     private Rectangle _currentBounds;
 
@@ -445,10 +471,6 @@ public class MapControl : BaseControl
         foreach (var cityData in _cityDetails)
         {
             var name = cityData.Name;
-            var fontSize = Math.Clamp(CityNameFontBase.ZoomScale(zoom),
-                TextRendering.MinimumMapFontSize,
-                CityNameFontBase.ZoomScale(Math.Clamp(zoom, 0, MapLabelZoomCap)));
-            var textSize = TextRendering.Measure(_active.Look.DefaultFont, name, fontSize, 1);
 
             var size = cityData.Size.ToString();
             var sizeFontSize = Math.Clamp(CitySizeFontBase.ZoomScale(zoom),
@@ -458,6 +480,16 @@ public class MapControl : BaseControl
             var boxPadding = Math.Max(2f, sizeFontSize * 0.22f);
             var boxSize = sizeTextSize + new Vector2(boxPadding * 2f, 0f);
             var gap = Math.Max(2f, sizeFontSize * 0.25f);
+
+            // The name takes what is left of the label budget after the population
+            // box and the gap, shrunk to fit and never below the fitted floor; the
+            // whole label then stays within CityLabelWidthInTiles of the city's
+            // drawn width at every zoom.
+            var nameBudget = CityLabelWidthBudget(cityData.LogicalSize, zoom) - boxSize.X - gap;
+            var fontSize = TextRendering.FitFontSize(_active.Look.DefaultFont, name,
+                CityLabelPreferredFontSize(zoom), Math.Max(0f, nameBudget),
+                spacing: 1f, minimumSize: TextRendering.MinimumFittedFontSize);
+            var textSize = TextRendering.Measure(_active.Look.DefaultFont, name, fontSize, 1);
 
             // Name and population are laid out as one label and centred together on
             // the city's logical footprint, rather than the number being dropped at a

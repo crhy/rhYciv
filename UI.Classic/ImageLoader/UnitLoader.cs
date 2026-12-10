@@ -34,9 +34,23 @@ namespace RhyCiv.UI.Classic.ImageLoader
                 // expect small Civ2 sprites. The high-resolution FOSS art belongs
                 // only to zoomable map rendering.
                 var uiProps = Images.ExtractBitmapData(originalSource, active);
+
+                // The sheet is cut for seven 48px rows; the alternate interface
+                // asks for nine 64px rows from it, so every cell past the fourth
+                // row is clipped or falls off the sheet and extracts short or
+                // empty - a sliver of a sprite, which reads as missing art. When
+                // the classic cell cannot deliver a full icon, use the
+                // high-resolution art instead: every real unit type ships one.
+                IImageSource image = originalSource;
+                if (!ReferenceEquals(mapSource, originalSource) &&
+                    (uiProps.Image.Width < OriginalUnitWidth || uiProps.Image.Height < active.UnitsPxHeight))
+                {
+                    image = mapSource;
+                }
+
                 units[i] = new UnitImage
                 {
-                    Image = originalSource,
+                    Image = image,
                     MapImage = ReferenceEquals(mapSource, originalSource) ? null : mapSource,
                     FlagLoc = uiProps.Flag1,
                     LogicalSize = logicalSize,

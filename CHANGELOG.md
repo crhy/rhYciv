@@ -64,6 +64,15 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   at the colour it had so land, river and ocean stay distinguishable, and
   `scripts/check_background_art.py` fails the gate if a flat placeholder comes
   back (#3).
+- Sleeping units are drawn in greyscale again instead of as flat grey silhouettes:
+  the shader emitted one undifferentiated grey for every sleeping unit, which read
+  as a missing sprite next to a properly painted one. The settler family art is
+  reframed to fill its canvas the way the other units are framed, so settlers no
+  longer come out as a tiny icon on the map, in city windows and in the status
+  panel. And the unit loader falls back to the high-resolution art whenever the
+  classic sheet cannot deliver a full cell, so no unit type can end up clipped or
+  empty (rc1 feedback, 2026-12-09). Tests walk every unit type and pin the sheet,
+  the shader and the settler framing.
 
 ### Interface
 
@@ -73,6 +82,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   body of the box it names, and the panels are pairwise clear — so "Citizens",
   "Resource Map", "Units Supported", "Units Present" and the orange "Supplies"/"Demands"
   pair no longer overlap each other or the tile map (#45).
+- In the city window's "Units Present" the home-city caption gets a band of its own
+  at the bottom of the row and the unit shrinks to the space above it, so the name
+  is no longer printed over the sprite. City name labels on the map are sized to a
+  fixed multiple of the city's drawn width at every zoom — Civ II's proportions,
+  an annotation on the tile — instead of freezing at a size that ran to more than
+  twice the tile width at the default zoom (rc1 feedback, 2026-12-09).
 
 ### Rules
 
