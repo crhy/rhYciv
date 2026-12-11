@@ -109,6 +109,33 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   fixed multiple of the city's drawn width at every zoom — Civ II's proportions,
   an annotation on the tile — instead of freezing at a size that ran to more than
   twice the tile width at the default zoom (rc1 feedback, 2026-12-09).
+- Text is sharp on high-resolution screens. The font atlases were baked once at
+  the 1600x900 reference size and then magnified by the display scale, so on a
+  3840x2160 screen every glyph was a 20px bitmap stretched about 2.4x with
+  filtering. The atlases are now baked at the drawn size — the reference size
+  times the display scale — and re-baked when the scale changes, and text origins
+  are snapped to whole device pixels so a glyph lands on texel boundaries
+  (rq07, rhY's 4K feedback).
+- Dialog and window titles are black on the stone instead of pale grey embossed
+  text, which measured 1.25:1 against the stone's mean colour and is now 4.7:1.
+  The same title style is used by every frame: "rhYciv", "Status", "World",
+  "City Founded", "Foreign Ministry" and the city window's heading (rq07).
+- City Founded lays its picture and its text side by side and centres the text
+  block against the picture, instead of pinning one line to the top-right corner
+  and the other to the bottom-right with an empty middle between them. The
+  broken-image placeholder at the top-left of the body is gone, and without a
+  picture the first line no longer touches the title bar (rq07).
+- The Foreign Ministry's list of civilisations uses the interface's sans face
+  rather than falling back to the serif the rest of the game does not use, and
+  the selected row is white on a 107-grey band — 5.3:1 — instead of white on
+  raylib's Gray at 3.8:1. The prompt no longer touches the title bar (rq07).
+- Every advance in the research list carries its own picture. The list previously
+  drew one badge per category, so 88 advances shared 4 images and the largest
+  group — 11 advances — were indistinguishable at a glance; the standalone art
+  set ships 89 individual 36x20 icons and the list now uses them (rq07).
+- The status panel names the tax, luxury and science rates instead of printing
+  them as three bare digits: "0 Gold  4.0.6" read as nothing, and now reads
+  "0 Gold  T40% L0% S60%" (rq07).
 
 ### Rules
 
