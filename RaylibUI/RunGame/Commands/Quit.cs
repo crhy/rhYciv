@@ -27,7 +27,7 @@ public class Quit(GameScreen gameScreen)
 
     private void DialogClick(string button, int option, IList<bool>? _, IDictionary<string, string>? _2)
     {
-        if (button != Labels.Ok)
+        if (!Confirms(button))
         {
             return;
         }
@@ -42,6 +42,19 @@ public class Quit(GameScreen gameScreen)
                 break;
         }
     }
+
+    /// <summary>
+    /// Whether the clicked button is the dialog's Ok. The dialog's buttons are the
+    /// ruleset's own text, and a ruleset's labels can name Ok another way -- a
+    /// labels.txt renames Labels.Ok -- so comparing the clicked text with
+    /// Labels.Ok exactly lets a differently-named Ok fall through: the popup
+    /// closes and the game carries on, which reads as Quit doing nothing. This
+    /// dialog offers Ok and Cancel and nothing else, so anything that is not
+    /// Cancel is Ok.
+    /// </summary>
+    internal static bool Confirms(string button) =>
+        !string.Equals(button, Labels.Cancel, StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(button, "Cancel", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What Ok does for the option the dialog reports. The dialog offers "Quit to
