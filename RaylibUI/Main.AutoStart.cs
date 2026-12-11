@@ -244,6 +244,38 @@ namespace RaylibUI
                 }
             }
 
+            // RHYCIV_TEST_COMMAND=NAME runs that in-game command once the game is
+            // up, the way the top menu runs it - the same Action() a menu item
+            // calls - so a command's whole path (the dialog it raises, the click
+            // that answers it, what the session does afterwards) can be reproduced
+            // headlessly. NAME is a CommandIds value or one of the menu's friendly
+            // names; "QuitGame" is GAME_QUIT. RHYCIV_AUTOCLICK answers whatever
+            // dialog comes up, the way a player would.
+            var testCommand = Environment.GetEnvironmentVariable("RHYCIV_TEST_COMMAND");
+            if (!string.IsNullOrWhiteSpace(testCommand) && _activeScreen is RunGame.GameScreen commandScreen)
+            {
+                var commandId = testCommand switch
+                {
+                    "QuitGame" => CommandIds.QuitGame,
+                    "LoadGame" => CommandIds.LoadGame,
+                    "SaveGame" => CommandIds.SaveGame,
+                    _ => testCommand,
+                };
+                Console.WriteLine($"test-command: running {commandId}");
+                commandScreen.RunCommand(commandId);
+            }
+
+            // RHYCIV_TEST_UNITS=NAME[,NAME...] places those unit types on passable
+            // squares next to the player's first settler, so a scene showing several
+            // unit types side by side can be rendered headlessly - turn one starts
+            // with settlers only, and the art review compares neighbours' framing.
+            // NAME is a UnitType name, e.g. "Warriors,Engineers".
+            var wantedUnits = Environment.GetEnvironmentVariable("RHYCIV_TEST_UNITS");
+            if (!string.IsNullOrWhiteSpace(wantedUnits) && _activeScreen is RunGame.GameScreen unitScreen)
+            {
+                PlaceUnitsForReview(game, unitScreen, wantedUnits);
+            }
+
             // RHYCIV_OPEN_MENU=NAME (or a zero-based index) opens that top-menu
             // dropdown after start, so the menu bar in its open state can be
             // captured headlessly the way a dialog or the city window can.
@@ -581,6 +613,65 @@ namespace RaylibUI
             Schedule(sweep, TimeSpan.FromSeconds(2), Step);
         }
 
+        // Puts each named unit type on a passable square next to the player's first
+        // settler, the way the game itself puts a unit on a square. Turn one starts
+        // with settlers only, so a review scene that shows several unit types side
+        // by side has to place them; the squares are published to the player so the
+        // map draws them.
+        private static void PlaceUnitsForReview(Game game, RunGame.GameScreen screen, string wanted)
+        {
+            var civ = game.GetPlayerCiv;
+            var settler = civ.Units.FirstOrDefault(u =>
+                !u.Dead && u.AiRole == Model.Constants.AiRoleType.Settle);
+            if (settler == null)
+            {
+                Console.WriteLine("test-units: no settler to stand next to");
+                return;
+            }
+
+            var free = settler.CurrentLocation.Neighbours()
+                .Where(t => t.Type != Model.Core.Mapping.TerrainType.Ocean && !t.Terrain.Impassable)
+                .ToList();
+
+            foreach (var name in wanted.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!Enum.TryParse<RhyCiv.Engine.Enums.UnitType>(name, true, out var type) ||
+                    (int)type < 0 || (int)type >= game.Rules.UnitTypes.Length)
+                {
+                    Console.WriteLine($"test-units: unknown unit type '{name}");
+                    continue;
+                }
+
+                var tile = free.FirstOrDefault(t =>
+                    civ.Units.All(u => u.Dead || u.X != t.X || u.Y != t.Y));
+                if (tile == null)
+                {
+                    Console.WriteLine($"test-units: no free square left for {name}");
+                    continue;
+                }
+
+                var unit = new Model.Core.Units.Unit
+                {
+                    Id = civ.Units.Count != 0 ? civ.Units.Max(u => u.Id) + 1 : 0,
+                    Order = (int)RhyCiv.Engine.Enums.OrderType.NoOrders,
+                    Owner = civ,
+                    Veteran = false,
+                    X = tile.X,
+                    Y = tile.Y,
+                    MapIndex = tile.Z,
+                    TypeDefinition = game.Rules.UnitTypes[(int)type],
+                    NeedsSupport = false,
+                };
+                civ.Units.Add(unit);
+                unit.CurrentLocation = tile;
+                tile.SetVisible(civ.Id);
+                tile.UpdatePlayer(civ.Id);
+                Console.WriteLine($"test-units: {name} at {tile.X},{tile.Y}");
+            }
+
+            screen.MapControl.ForceRedraw = true;
+        }
+
         /// <summary>
         /// Founds <paramref name="wanted"/> cities for the human player, reporting each
         /// step so an unhandled exception can be pinned to the city it happened on.
@@ -808,7 +899,10 @@ namespace RaylibUI
             button.PerformClick();
         }
 
-        private static Controls.Button? FindButton(IEnumerable<IControl>? controls, string text)
+        // A pressable control by name: a button, or one of a dialog's options -
+        // "Quit to the main menu" is an option, and reaching it headlessly is
+        // clicking it, the way a player does.
+        private static BaseControl? FindButton(IEnumerable<IControl>? controls, string text)
         {
             if (controls is null)
             {
@@ -821,6 +915,12 @@ namespace RaylibUI
                     string.Equals(button.Text, text, StringComparison.OrdinalIgnoreCase))
                 {
                     return button;
+                }
+
+                if (control is OptionControl option &&
+                    string.Equals(option.Text, text, StringComparison.OrdinalIgnoreCase))
+                {
+                    return option;
                 }
 
                 if (FindButton(control.Controls, text) is { } nested)
