@@ -17,7 +17,8 @@ public static class FontPlan
         style == InterfaceFontStyle.Classic;
 
     /// <summary>
-    /// The size to bake a font atlas at for text drawn at <paramref name="drawSize"/>.
+    /// The size to bake a font atlas at for text drawn at <paramref name="drawSize"/>
+    /// on the current display.
     /// <para>
     /// The atlases used to be baked at a fixed 96 to 112 pixels and then scaled down
     /// to the fourteen-to-twenty point the chrome actually draws at. Scaling a glyph
@@ -27,5 +28,19 @@ public static class FontPlan
     /// and lets bilinear filtering rather than a heavy downscale do the work.
     /// </para>
     /// </summary>
-    public static int AtlasSizeFor(int drawSize) => TextRendering.LegibleUiFontSize(drawSize);
+    public static int AtlasSizeFor(int drawSize) => AtlasSizeFor(drawSize, DisplayScale.Factor);
+
+    /// <summary>
+    /// The size to bake a font atlas at for text drawn at <paramref name="drawSize"/>
+    /// through a camera zoomed by <paramref name="displayFactor"/>.
+    /// <para>
+    /// The chrome is laid out in a logical coordinate system and the camera zooms
+    /// it by the display factor, so a glyph baked at the logical draw size is
+    /// stretched over <paramref name="displayFactor"/> times its texels on a
+    /// high-density display: the 1x bake resampled to a blur at 4K. Baking at the
+    /// scaled size keeps the glyphs one texel per device pixel.
+    /// </para>
+    /// </summary>
+    public static int AtlasSizeFor(int drawSize, float displayFactor) =>
+        (int)MathF.Ceiling(TextRendering.LegibleUiFontSize(drawSize) * Math.Max(1f, displayFactor));
 }

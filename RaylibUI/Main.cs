@@ -60,11 +60,25 @@ namespace RaylibUI
             }
 
             Raylib.SetConfigFlags(flags);
-            Window.Init(1600, 900, "rhYciv");
+            // RHYCIV_WINDOW_SIZE=3840x2160 opens the window at a named size instead of
+            // the 1600x900 default, so a high-resolution display can be reviewed (and
+            // screenshotted headlessly at its real pixel count) without editing code.
+            var windowWidth = 1600;
+            var windowHeight = 900;
+            if (Environment.GetEnvironmentVariable("RHYCIV_WINDOW_SIZE") is { } sizeWanted &&
+                sizeWanted.Split('x') is { Length: 2 } sizeParts &&
+                int.TryParse(sizeParts[0], out var sizeW) && int.TryParse(sizeParts[1], out var sizeH) &&
+                sizeW > 0 && sizeH > 0)
+            {
+                windowWidth = sizeW;
+                windowHeight = sizeH;
+            }
+            Window.Init(windowWidth, windowHeight, "rhYciv");
             // The state the window actually got, not what was asked for: a crash
             // report is read on its own, and an unanswered driver question cannot
             // be settled from an intent.
-            SessionLog.Graphics($"multisampling={(wantMsaa ? "on (RHYCIV_MSAA)" : "off (default)")}");
+            SessionLog.Graphics($"multisampling={(wantMsaa ? "on (RHYCIV_MSAA)" : "off (default)")} " +
+                                $"window={windowWidth}x{windowHeight}");
 
             DisplayScale.Update();
             var appIcon = Image.Load(AssetPaths.Resolve("FOSSart/rhyciv-app-icon.png"));
@@ -116,6 +130,24 @@ namespace RaylibUI
         private double _frameTimeSinceReport;
         private double _worstFrameSinceReport;
 
+        /// <summary>
+        /// Refreshes the display scale, and re-bakes the font atlases when the scale
+        /// stepped: the chrome is drawn at a different size then, and an atlas baked
+        /// for the old scale is stretched over more texels than it has. The old fonts
+        /// are left loaded -- controls capture their font when they are built, so
+        /// unloading here would leave them holding a dead texture. They keep the
+        /// stale atlas until they are rebuilt; a launch at 4K bakes at the right
+        /// scale before any control exists.
+        /// </summary>
+        private void UpdateDisplayScale()
+        {
+            DisplayScale.Update();
+            if (DisplayScale.Changed)
+            {
+                Helpers.LoadFonts();
+            }
+        }
+
         public void RunLoop()
         {
             var counter = pulseTime;
@@ -123,14 +155,14 @@ namespace RaylibUI
 
             while (!Window.ShouldClose() && !_shouldClose)
             {
-                DisplayScale.Update();
+                UpdateDisplayScale();
                 var frameTime = Time.GetFrameTime();
                 ReportFrameTime(frameTime);
 
                 if (Input.IsKeyPressed(KeyboardKey.F11))
                 {
                     Window.ToggleBorderless();
-                    DisplayScale.Update();
+                    UpdateDisplayScale();
                 }
 
                 for (int i = 0; i < _events.Count; i++)
