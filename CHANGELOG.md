@@ -107,8 +107,25 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   at the bottom of the row and the unit shrinks to the space above it, so the name
   is no longer printed over the sprite. City name labels on the map are sized to a
   fixed multiple of the city's drawn width at every zoom — Civ II's proportions,
-  an annotation on the tile — instead of freezing at a size that ran to more than
-  twice the tile width at the default zoom (rc1 feedback, 2026-12-09).
+   an annotation on the tile — instead of freezing at a size that ran to more than
+   twice the tile width at the default zoom (rc1 feedback, 2026-12-09).
+- The city window's alignment, labels and empty panels are fixed (rq06 review,
+  2026-12-10). The title bar is dark text with a light shadow instead of pale
+  grey on grey stone, and the minimise button sits beside the close X at the
+  same size. The stray red "Citizens" label is gone and the tile map is headed
+  "City Radius" and scaled to fill its panel. The four resource bars share one
+  left and right edge, each label on a padded line of its own; the production
+  bar shows shields with the waste in red at the right instead of science
+  flasks; the Tax/Lux/Sci bar carries its labels with the percentage line under
+  it. Food Storage is filled with grain icons up to the city's box size, its
+  heading inside the panel. The production box puts the unit picture above the
+  shield grid with the "stored / cost" and turns-left lines, Buy and Change
+  below the grid, and sits directly under the granary with no dead band.
+  "Support troops in this city" is a readable checkbox; the empty Units
+  Supported and City Improvements boxes say "None" and their headings clear
+  the borders; units in "Units Present" draw at map size over their names; and
+  the orange Supplies/Demands trade lines get their own strip on the stone
+  below the panels. Captured at 1x, 1.5x and 2x under docs/screens/rq06/.
 
 ### Rules
 

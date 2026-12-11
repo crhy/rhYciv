@@ -60,6 +60,17 @@ public class ImprovementsBox : Listbox
             groups.Add(group);
         }
 
+        // An empty box said nothing about whether the city had nothing standing in
+        // it or the list had failed to load, so it now says so (rq06 item 14).
+        if (groups.Count == 0)
+        {
+            groups.Add(new ListboxGroup
+            {
+                Elements = [new ListboxGroupElement { Text = Labels.For(LabelIndex.None), Xoffset = 0 }],
+                Height = (int)(12 * cityWindow.Scale)
+            });
+        }
+
         return new ListboxDefinition()
         {
             Rows = properties.Rows,

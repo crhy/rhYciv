@@ -42,9 +42,6 @@ public class CityWindow : BaseDialog
     private readonly UnitSupportBox _unitSupportBox;
     private readonly SupportTroopsCheckbox? _supportTroopsCheckbox;
     private readonly CityLabel _supportLabel;
-    private readonly CityLabel _citizensLabel;
-    private readonly Color _citizensLabelColor;
-    private readonly Color _citizensLabelShadow;
 
     // rq06 item 1: the readable title style the city window's heading now uses.
     // Near-black text with a light shadow reads against the grey stone the window
@@ -154,17 +151,12 @@ public class CityWindow : BaseDialog
         if (checkboxImages is { Length: >= 2 })
         {
             _supportTroopsCheckbox = new SupportTroopsCheckbox(this,
-                checkboxImages[1], checkboxImages[0], new Rectangle(7, 202, 186, 13));
+                checkboxImages[1], checkboxImages[0], new Rectangle(7, 170, 186, 18));
             Controls.Add(_supportTroopsCheckbox);
         }
         Controls.Add(new CityLabel(this, _cityWindowProps.Labels["CityImprovements"]));
         Controls.Add(new ImprovementsBox(this));
-        _citizensLabel = new CityLabel(this, _cityWindowProps.Labels["Citizens"]);
-        _citizensLabelColor = _citizensLabel.ColorFront;
-        _citizensLabelShadow = _citizensLabel.ColorShadow;
-        Controls.Add(_citizensLabel);
         Controls.Add(new CityCitizensBox(this));
-        UpdateAttitudeLabel();
 
         _iconW = Images.GetImageWidth(_active.PicSources["zoomIn"][0], _active);
         _iconH = Images.GetImageHeight(_active.PicSources["zoomIn"][0], _active);
@@ -283,13 +275,13 @@ public class CityWindow : BaseDialog
     private static readonly (Rectangle Box, PanelTone Tone)[] Panels =
     [
         (new Rectangle(3, 0, 433, 44), PanelTone.Neutral),      // citizens
-        (new Rectangle(5, 62, 192, 126), PanelTone.Land),       // resource map
+        (new Rectangle(5, 48, 191, 98), PanelTone.Land),        // resource map
         (new Rectangle(196, 44, 240, 166), PanelTone.Neutral),  // city resources
         (new Rectangle(437, 13, 195, 150), PanelTone.Land),     // food storage
-        (new Rectangle(437, 207, 195, 145), PanelTone.Build),   // production shields
-        (new Rectangle(5, 227, 188, 58), PanelTone.Neutral),    // units supported
-        (new Rectangle(193, 227, 242, 186), PanelTone.Neutral), // units present
-        (new Rectangle(5, 304, 188, 110), PanelTone.Neutral),   // city improvements
+        (new Rectangle(437, 189, 195, 163), PanelTone.Build),   // production shields
+        (new Rectangle(5, 212, 188, 58), PanelTone.Neutral),    // units supported
+        (new Rectangle(193, 212, 242, 118), PanelTone.Neutral), // units present
+        (new Rectangle(5, 294, 188, 110), PanelTone.Neutral),   // city improvements
     ];
 
     private enum PanelTone
@@ -481,23 +473,7 @@ public class CityWindow : BaseDialog
     public void UpdateProduction()
     {
         City.CalculateOutput(City.Owner.Government, CurrentGameScreen.Game);
-        UpdateAttitudeLabel();
         ResourceProductionChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void UpdateAttitudeLabel()
-    {
-        var mood = City.CalculateHappiness(CurrentGameScreen.Game);
-        var celebrating = mood.UnhappyCitizens == 0 &&
-                          City.Size - mood.HappyCitizens <= City.Size / 2;
-        _citizensLabel.ColorFront = celebrating
-            ? new Color(255, 223, 79, 255)
-            : mood.IsInDisorder
-                ? new Color(255, 79, 63, 255)
-                : _citizensLabelColor;
-        _citizensLabel.ColorShadow = celebrating || mood.IsInDisorder
-            ? Color.Black
-            : _citizensLabelShadow;
     }
 
     public event EventHandler? ResourceProductionChanged;

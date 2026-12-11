@@ -32,14 +32,21 @@ public class ProductionBox : BaseControl
     private readonly City _city;
     private readonly IList<IProductionOrder> _canProduce;
     private readonly ImageBox _icon;
-    private const float ShieldBoxTop = 42f;
+    // The box is laid out top to bottom: the item's icon, the shields banked and
+    // the turns left, the shield grid, then Buy and Change along the bottom edge
+    // (rq06 item 11). The heading above the box names the item for every order
+    // type; hiding it for units left the band of stone between the granary and
+    // this panel dead.
+    private const float ShieldBoxTop = 84f;
+    private const float ProgressTextTop = 50f;
+    private const float ProgressLineHeight = 16f;
     // The gap between the Buy and Change buttons. This was 34x28, which left the
     // item being built as a thumbnail barely larger than a shield.
-    private const float ProductionIconSlotWidth = 48f;
+    private const float ProductionIconSlotWidth = 56f;
     private const float ProductionIconSlotHeight = 40f;
     private const float BuyButtonX = 5f;
     private const float ChangeButtonX = 120f;
-    private const float ProductionButtonY = 16f;
+    private const float ButtonRowGap = 4f;
     private const float Padding = 5f;
 
     public ProductionBox(CityWindow cityWindow) : base(cityWindow, eventTransparent: false)
@@ -115,15 +122,11 @@ public class ProductionBox : BaseControl
     {
         var scale = _cityWindow.Scale;
 
-        // Match the original Civ2 production header: unit builds show only the
-        // small unit icon between Buy and Change; buildings/wonders can still
-        // show their title in the small top label area.
-        _label.Visible = activeOrder.Type != ItemType.Unit;
-        if (_label.Visible)
-        {
-            _label.Text = activeOrder.Title;
-            _label.OnResize();
-        }
+        // The heading above the box names the item for every order type. Hiding it
+        // for units left the band of stone between the granary and this panel dead.
+        _label.Visible = true;
+        _label.Text = activeOrder.Title;
+        _label.OnResize();
 
         var slotWidth = Math.Max(1, (int)Math.Round(ProductionIconSlotWidth * scale));
         var slotHeight = Math.Max(1, (int)Math.Round(ProductionIconSlotHeight * scale));
@@ -147,10 +150,13 @@ public class ProductionBox : BaseControl
         var buyProps = _cityWindow.CityWindowProps.Buttons["Buy"];
         var changeProps = _cityWindow.CityWindowProps.Buttons["Change"];
 
-        LayoutButton(_buyButton, BuyButtonX, ProductionButtonY, buyProps.Box.Width, buyProps.Box.Height, scale);
-        LayoutButton(_changeButton, ChangeButtonX, ProductionButtonY, changeProps.Box.Width, changeProps.Box.Height, scale);
+        // The buttons sit along the bottom edge of the box, under the shield grid.
+        var buttonY = _properties.Box.Height - Padding - buyProps.Box.Height;
+        LayoutButton(_buyButton, BuyButtonX, buttonY, buyProps.Box.Width, buyProps.Box.Height, scale);
+        LayoutButton(_changeButton, ChangeButtonX, buttonY, changeProps.Box.Width, changeProps.Box.Height, scale);
 
-        var fontSize = Math.Max(10, (int)Math.Round(_active.Look.CityWindowFontSize * scale * 0.78f));
+        var fontSize = Math.Max(TextRendering.MinimumFittedFontSize,
+            (int)Math.Round(_active.Look.CityWindowFontSize * scale * 0.78f));
         _buyButton.FontSize = fontSize;
         _changeButton.FontSize = fontSize;
     }
@@ -294,7 +300,32 @@ public class ProductionBox : BaseControl
         var progressShields = Math.Min(GetDisplayedProgress(), _totalCost);
         DrawShieldProgress(activeOrder, progressShields);
         DrawProductionIcon(activeOrder);
+        DrawProgressText(progressShields);
         base.Draw(pulse);
+    }
+
+    private void DrawProgressText(int progressShields)
+    {
+        var scale = _cityWindow.Scale;
+        var fontSize = Math.Max(TextRendering.MinimumFittedFontSize,
+            (int)Math.Round(_active.Look.CityWindowFontSize * scale * 0.78f));
+
+        // The turns line is what the shields count means to the player: how many
+        // turns the item still needs at the city's current output.
+        var remaining = Math.Max(0, _totalCost - progressShields);
+        var perTurn = Math.Max(1, _city.Production);
+        var turns = (remaining + perTurn - 1) / perTurn;
+
+        DrawCentredText($"{progressShields} / {_totalCost}", ProgressTextTop, fontSize, scale);
+        DrawCentredText(turns == 1 ? "1 turn" : $"{turns} turns",
+            ProgressTextTop + ProgressLineHeight, fontSize, scale);
+    }
+
+    private void DrawCentredText(string text, float top, int fontSize, float scale)
+    {
+        var size = TextRendering.Measure(_active.Look.CityWindowFont, text, fontSize, 0f);
+        TextRendering.DrawReadable(_active.Look.CityWindowFont, text,
+            new Vector2(Bounds.X + (Width - size.X) / 2f, Bounds.Y + top * scale), fontSize, 0f);
     }
 
     private void DrawProductionIcon(IProductionOrder activeOrder)
@@ -333,7 +364,10 @@ public class ProductionBox : BaseControl
     {
         var scale = _cityWindow.Scale;
         var shieldTop = ShieldBoxTop * scale;
-        var shieldBottom = Height - Padding * scale;
+        // The grid stops above the Buy/Change row so the buttons keep a band of
+        // their own along the bottom of the box.
+        var buttonHeight = _cityWindow.CityWindowProps.Buttons["Buy"].Box.Height;
+        var shieldBottom = Height - (Padding + buttonHeight + ButtonRowGap) * scale;
         var roomForRows = (int)((shieldBottom - shieldTop) / _shieldHeight);
         if (roomForRows <= 0)
         {

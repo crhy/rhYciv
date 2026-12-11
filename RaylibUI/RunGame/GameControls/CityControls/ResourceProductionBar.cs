@@ -12,8 +12,15 @@ namespace RaylibUI.RunGame.GameControls.CityControls;
 
 public class ResourceProductionBar : BaseControl
 {
-    private const int LabelFontSize = 13;
-    private const int LabelSpacing = 0;
+    public const int LabelFontSize = 13;
+    public const int LabelSpacing = 0;
+
+    /// <summary>
+    /// The gap a row keeps between its bar and the label line beside it, so the
+    /// words never sit on the bar's edge.
+    /// </summary>
+    public const int LabelPadding = 3;
+
     private const int LabelInset = 2;
     private readonly CityWindow _cityWindow;
     private readonly ResourceArea _resource;
@@ -60,20 +67,31 @@ public class ResourceProductionBar : BaseControl
             
             var values = _cityWindow.City.GetConsumableResourceValues(consumableResource.Name);
 
-            sections.Add(
-                new ProdSection(label: consumableResource.GetDisplayDetails(values.Consumption, OutputType.Consumption), value: values.Consumption,
-                    icon: mainImage));
+            var consumption = new ProdSection(
+                label: consumableResource.GetDisplayDetails(values.Consumption, OutputType.Consumption),
+                value: values.Consumption, icon: mainImage);
 
-            if (values.Loss != 0 || consumableResource.NoSurplus)
-            {
-                sections.Add(
-                    new ProdSection(label: consumableResource.GetDisplayDetails(values.Loss, OutputType.Loss), value: Math.Abs(values.Loss), icon: lossImage));
-            }
+            ProdSection? loss = values.Loss != 0 || consumableResource.NoSurplus
+                ? new ProdSection(
+                    label: consumableResource.GetDisplayDetails(values.Loss, OutputType.Loss),
+                    value: Math.Abs(values.Loss), icon: lossImage)
+                : null;
 
-            if (values.Surplus > 0 || (values.Loss == 0 && !consumableResource.NoSurplus))
+            ProdSection? surplus = values.Surplus > 0 || (values.Loss == 0 && !consumableResource.NoSurplus)
+                ? new ProdSection(
+                    label: consumableResource.GetDisplayDetails(values.Surplus, OutputType.Surplus),
+                    value: values.Surplus, icon: mainImage)
+                : null;
+
+            sections.Add(consumption);
+            foreach (var section in consumableResource.SurplusBeforeLoss
+                ? new[] { surplus, loss }
+                : new[] { loss, surplus })
             {
-                sections.Add(new ProdSection(label: consumableResource.GetDisplayDetails(values.Surplus, OutputType.Surplus), value: values.Surplus,
-                    icon: mainImage));
+                if (section is not null)
+                {
+                    sections.Add(section);
+                }
             }
         }
         else if (_resource is SharedResourceArea sharedResourceArea)
@@ -240,12 +258,11 @@ public class ResourceProductionBar : BaseControl
 
     private float GetLabelY(Vector2 textDim)
     {
-        if (_resource.LabelBelow)
-        {
-            return Bounds.Y + Bounds.Height + Math.Max(1, _cityWindow.Scale);
-        }
+        var padding = Math.Max(2, (int)Math.Round(LabelPadding * _cityWindow.Scale));
 
-        return Bounds.Y + 1 - textDim.Y;
+        return _resource.LabelBelow
+            ? Bounds.Y + Bounds.Height + padding
+            : Bounds.Y - padding - textDim.Y;
     }
 
     private static void DrawResourceLabel(string text, Vector2 position, int fontSize)

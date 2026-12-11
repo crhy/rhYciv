@@ -4,6 +4,7 @@ using RhyCiv.Engine;
 using RhyCiv.Engine.IO;
 using RhyCiv.UI.Classic.CityWindow;
 using Raylib_CSharp.Transformations;
+using RaylibUI.RunGame.GameControls.CityControls;
 
 namespace RhyCiv.Tests.Cities;
 
@@ -64,15 +65,16 @@ public class CityWindowLayoutTests
 
     // The heading that names each box, and the box it names. A heading may touch
     // the top edge of its box; anything lower is drawn over what the box shows.
-    private static (string Heading, string Box, Rectangle Body)[] Headings(CityWindowLayout layout) =>
+    // The granary is the exception: rq06 item 9 asks for its heading inside the
+    // panel, above the first row of grain.
+    private static (string Heading, string Box, Rectangle Body, bool InsideThePanel)[] Headings(CityWindowLayout layout) =>
     [
-        ("Citizens", "CitizensBox", layout.CitizensBox),
-        ("ResourceMap", "TileMap", layout.TileMap),
-        ("UnitsPresent", "InfoPanel.UnitsPresent", layout.InfoPanel.UnitsPresent.Box),
-        ("UnitsSupported", "UnitSupport", layout.UnitSupport.Box),
-        ("CityImprovements", "Improvements", layout.Improvements.Box),
-        ("FoodStorage", "FoodStorage", layout.FoodStorage),
-        ("ItemInProduction", "Production", layout.Production.Box)
+        ("CityRadius", "TileMap", layout.TileMap, false),
+        ("UnitsPresent", "InfoPanel.UnitsPresent", layout.InfoPanel.UnitsPresent.Box, false),
+        ("UnitsSupported", "UnitSupport", layout.UnitSupport.Box, false),
+        ("CityImprovements", "Improvements", layout.Improvements.Box, false),
+        ("FoodStorage", "FoodStorage", layout.FoodStorage, true),
+        ("ItemInProduction", "Production", layout.Production.Box, false)
     ];
 
     // The inset panels the city screen paints. They are the window's structure,
@@ -93,7 +95,7 @@ public class CityWindowLayoutTests
         // The layout asks for its headings by index out of the loaded label table,
         // so the table has to be at least as long as the highest index it names.
         // Same filler the other tests use; the text is not what is under test here.
-        if (Labels.Items is not { } items || items.Length <= (int)LabelIndex.ResourceMap)
+        if (Labels.Items is not { } items || items.Length <= (int)LabelIndex.UnitsPresent)
         {
             Labels.Items = Enumerable.Range(0, 1000).Select(i => $"Label {i}").ToArray();
         }
@@ -149,10 +151,25 @@ public class CityWindowLayoutTests
     {
         var layout = Create();
 
-        foreach (var (heading, boxName, body) in Headings(layout))
+        foreach (var (heading, boxName, body, insideThePanel) in Headings(layout))
         {
             Assert.True(layout.Labels.ContainsKey(heading), $"The layout has no \"{heading}\" label");
             var label = layout.Labels[heading];
+
+            if (insideThePanel)
+            {
+                // Inside the panel it heads, in its top band, and above the first
+                // row of grain the box draws there -- the panel's top edge used to
+                // cut the words in half, and the green heading used to disappear
+                // into the green gradient behind it.
+                Assert.True(FitsInside(label.Box, body),
+                    $"\"{heading}\" {label.Box} is not inside its panel {body}");
+                Assert.True(label.Box.Y - body.Y <= 4,
+                    $"\"{heading}\" {label.Box} is not in the top band of {boxName} {body}");
+                Assert.True(label.Box.Y + label.Box.Height <= body.Y + FoodStorageBox.FirstGrainRowOffset(1f),
+                    $"\"{heading}\" {label.Box} is drawn into the first row of grain of {boxName}");
+                continue;
+            }
 
             // The first row of units used to be drawn over the words because the
             // box shared its origin with the heading. Touching the top edge is
@@ -230,11 +247,16 @@ public class CityWindowLayoutTests
     {
         var layout = Create();
 
-        // The info panel carries text of its own -- its heading and the two caravan
-        // lines -- so those three belong inside it. Every other label belongs on the
-        // window's stone, above or below a panel and never across it: that is how
-        // "Resource Map" came out drawn through the middle of the tile map.
-        var insideInfoPanel = new List<string> { "UnitsPresent", "Supplies", "Demands" };
+        // Two labels belong inside a panel of their own: the units present heading
+        // in the info panel it heads, and the granary heading in the green panel it
+        // names. Every other label belongs on the window's stone, above or below a
+        // panel and never across it: that is how "Resource Map" came out drawn
+        // through the middle of the tile map.
+        var insidePanel = new Dictionary<string, string>
+        {
+            ["UnitsPresent"] = "InfoPanel",
+            ["FoodStorage"] = "FoodStorage"
+        };
 
         foreach (var label in layout.Labels)
         {
@@ -243,10 +265,10 @@ public class CityWindowLayoutTests
 
             foreach (var (panel, body) in Panels(layout))
             {
-                if (panel == "InfoPanel" && insideInfoPanel.Contains(name))
+                if (insidePanel.TryGetValue(name, out var owner) && owner == panel)
                 {
                     Assert.True(FitsInside(box, body),
-                        $"\"{name}\" {box} is expected inside the info panel {body}");
+                        $"\"{name}\" {box} is expected inside the {panel} panel {body}");
                     continue;
                 }
 
@@ -257,15 +279,21 @@ public class CityWindowLayoutTests
     }
 
     [Fact]
-    public void TheCaravanLinesAndTheirTradeRoutesStayInTheInfoPanel()
+    public void TheCaravanLinesSitOnTheStoneBelowTheInfoPanel()
     {
         var layout = Create();
         var panel = layout.InfoPanel.Box;
         var supplies = layout.Labels["Supplies"].Box;
         var demands = layout.Labels["Demands"].Box;
 
-        Assert.True(FitsInside(supplies, panel), $"\"Supplies\" {supplies} is outside the info panel {panel}");
-        Assert.True(FitsInside(demands, panel), $"\"Demands\" {demands} is outside the info panel {panel}");
+        // They are trade-route information, so they belong to no panel at all:
+        // below the units present panel, on the window's own stone (rq06 item 16).
+        Assert.True(supplies.Y >= panel.Y + panel.Height,
+            $"\"Supplies\" {supplies} is not below the info panel {panel}");
+        Assert.True(FitsInside(supplies, layout.Width, layout.Height),
+            $"\"Supplies\" {supplies} is outside the window {layout.Width}x{layout.Height}");
+        Assert.True(FitsInside(demands, layout.Width, layout.Height),
+            $"\"Demands\" {demands} is outside the window {layout.Width}x{layout.Height}");
         Assert.True(supplies.Y < demands.Y, "\"Supplies\" must sit above \"Demands\"");
 
         // The client writes one line per trade route under "Demands", 13 pixels
@@ -280,10 +308,95 @@ public class CityWindowLayoutTests
                 demands.Width,
                 demands.Height);
 
-            Assert.True(FitsInside(line, panel),
-                $"Trade route line {route} at {line} runs outside the info panel {panel}");
+            Assert.True(FitsInside(line, layout.Width, layout.Height),
+                $"Trade route line {route} at {line} runs outside the window");
+
+            foreach (var (name, box) in Panels(layout))
+            {
+                Assert.True(!Overlaps(line, box),
+                    $"Trade route line {route} at {line} is drawn across the {name} panel {box}");
+            }
+
+            foreach (var button in layout.Buttons)
+            {
+                Assert.True(!Overlaps(line, button.Value.Box),
+                    $"Trade route line {route} at {line} is drawn over the \"{button.Key}\" button");
+            }
+
             Assert.True(!Overlaps(line, supplies) && !Overlaps(line, demands),
                 $"Trade route line {route} at {line} is drawn over the caravan lines");
+        }
+    }
+
+    [Fact]
+    public void TheResourceBarsShareOneLeftAndRightEdge()
+    {
+        var layout = Create();
+        var areas = layout.Resources.Resources;
+
+        // Food, trade, shields and the shared tax/lux/science row read as one
+        // column of accounts, so they share their left and right edge. The shared
+        // row used to run past the others' right edge.
+        var edges = areas.Select(area => (area.Bounds.X, area.Bounds.Width)).Distinct().ToList();
+
+        Assert.True(edges.Count == 1,
+            "The resource rows do not share one left and right edge:\n  " +
+            string.Join("\n  ", areas.Select(area => $"{area.GetType().Name} {area.Bounds}")));
+    }
+
+    [Fact]
+    public void EveryResourceRowKeepsItsLabelOnALineOfItsOwn()
+    {
+        var layout = Create();
+        var labelLine = ResourceProductionBar.LabelFontSize;
+        var padding = ResourceProductionBar.LabelPadding;
+
+        // The band a row occupies including the line its label is drawn on: above
+        // the bar when the label is above it, below it otherwise. The words used to
+        // sit on the bar's own top edge, which cut them in half.
+        var bands = layout.Resources.Resources
+            .Select(area => area.LabelBelow
+                ? new Rectangle(area.Bounds.X, area.Bounds.Y, area.Bounds.Width,
+                    area.Bounds.Height + padding + labelLine)
+                : new Rectangle(area.Bounds.X, area.Bounds.Y - padding - labelLine, area.Bounds.Width,
+                    area.Bounds.Height + padding + labelLine))
+            .ToList();
+
+        foreach (var band in bands)
+        {
+            Assert.True(FitsInside(band, layout.Width, layout.Height),
+                $"A resource row's label band {band} runs outside the window " +
+                $"{layout.Width}x{layout.Height}");
+        }
+
+        var clashes = new List<string>();
+        for (var i = 0; i < bands.Count; i++)
+        {
+            for (var j = i + 1; j < bands.Count; j++)
+            {
+                if (Overlaps(bands[i], bands[j]))
+                {
+                    clashes.Add($"row {i} {bands[i]} over row {j} {bands[j]}");
+                }
+            }
+        }
+
+        Assert.True(clashes.Count == 0,
+            "Two rows share the pixels their labels are drawn in:\n  " + string.Join("\n  ", clashes));
+    }
+
+    [Fact]
+    public void NoHeadingSitsOnAResourceBar()
+    {
+        var layout = Create();
+
+        foreach (var label in layout.Labels)
+        {
+            foreach (var area in layout.Resources.Resources)
+            {
+                Assert.True(!Overlaps(label.Value.Box, area.Bounds),
+                    $"\"{label.Key}\" {label.Value.Box} is drawn over the resource row {area.Bounds}");
+            }
         }
     }
 
@@ -296,7 +409,7 @@ public class CityWindowLayoutTests
         // a key it does not find throws the moment a city screen opens.
         var expectedLabels = new List<string>
         {
-            "Citizens", "ResourceMap", "UnitsPresent", "UnitsSupported", "CityImprovements",
+            "CityRadius", "UnitsPresent", "UnitsSupported", "CityImprovements",
             "FoodStorage", "ItemInProduction", "Supplies", "Demands"
         };
         var expectedButtons = new List<string> { "Buy", "Change", "Info", "Map", "Rename", "Happy", "View", "Exit" };

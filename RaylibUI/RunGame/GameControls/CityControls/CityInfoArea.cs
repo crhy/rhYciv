@@ -57,7 +57,13 @@ public class CityInfoArea : BaseControl
             Text = text,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        Controls.Add(_suppliesLabel);
+        // (rq06 item 16) The caravan lines sit on the stone below this area's own
+        // panel, and BaseControl.Visible culls a child whose location falls outside
+        // its parent's bounds -- as a child of this area the lines were positioned
+        // past the panel's bottom edge and never drew. Parented to the window, they
+        // are inside the window's bounds and the mode-based Visible below still
+        // governs them.
+        _cityWindow.Controls.Add(_suppliesLabel);
 
         var demandsProp = _props.Labels["Demands"];
         text = $"{demandsProp.Text}: ";
@@ -78,7 +84,7 @@ public class CityInfoArea : BaseControl
             Text = text,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        Controls.Add(_demandsLabel);
+        _cityWindow.Controls.Add(_demandsLabel);
 
         var tradeRoutes = _city.TradeRoutes ?? Array.Empty<TradeRoute>();
         _tradeLabels = new CityLabel[tradeRoutes.Length];
@@ -98,7 +104,7 @@ public class CityInfoArea : BaseControl
             _tradeLabels[i] = new CityLabel(controller, new CityLabelProperties(
                 $"{tradeCity.Name} {route.Commodity.Name} +{worth}", 
                 box, demandsProp.Color, demandsProp.ColorShadow, HorizontalAlignment.Left, new Vector2(1, 1)));
-            Controls.Add(_tradeLabels[i]);
+            _cityWindow.Controls.Add(_tradeLabels[i]);
         }
 
         Controls.Add(new UnitsPresentBox(controller, this));

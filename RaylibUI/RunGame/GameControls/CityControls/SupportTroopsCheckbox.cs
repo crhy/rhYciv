@@ -79,19 +79,26 @@ public class SupportTroopsCheckbox : BaseControl
         var texture = TextureCache.GetImage(box);
         if (texture.Width > 0 && texture.Height > 0)
         {
-            var drawWidth = (int)(_boxWidth * scale);
-            var drawHeight = (int)(_boxHeight * scale);
+            // The checkbox art is 32 pixels square and the row it sits in is 18
+            // tall, so it is fitted to the row instead of drawn at its own size:
+            // at its own size it hung over the heading above it and the box below
+            // (rq06 item 12). The words take the same size and shadow as the
+            // headings beside it rather than a smaller, shadowless one.
+            var fit = Math.Min(1f, Bounds.Height / (float)Math.Max(1, _boxHeight));
+            var drawWidth = (int)Math.Round(_boxWidth * fit * scale);
+            var drawHeight = (int)Math.Round(_boxHeight * fit * scale);
             Graphics.DrawTexturePro(texture,
                 new Rectangle(0, 0, texture.Width, texture.Height),
                 new Rectangle(Bounds.X, Bounds.Y + (Height - drawHeight) / 2f, drawWidth, drawHeight),
                 Vector2.Zero, 0f, Color.White);
 
-            var fontSize = Math.Max(9, (int)Math.Round(active.Look.CityWindowFontSize * scale * 0.78f));
+            var fontSize = Math.Max(TextRendering.MinimumFittedFontSize,
+                (int)Math.Round(active.Look.CityWindowFontSize * scale * 0.78f));
             var textPosition = new Vector2(
                 Bounds.X + drawWidth + TextGap * scale,
                 Bounds.Y + (Height - fontSize) / 2f);
-            TextRendering.Draw(active.Look.CityWindowFont, LabelText, textPosition, fontSize, 0f,
-                new Color(46, 34, 16, 255));
+            TextRendering.DrawWithShadow(active.Look.CityWindowFont, LabelText, textPosition, fontSize, 0f,
+                new Color(46, 34, 16, 255), new Color(245, 240, 226, 200), new Vector2(1, 1));
         }
 
         base.Draw(pulse);

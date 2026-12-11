@@ -21,7 +21,12 @@ namespace RhyCiv.Engine.Scripting
         public ScriptEngine(Game game, string[] paths)
         {
             _scriptPaths = paths.ToList();
-            _scriptPaths.Add(Environment.CurrentDirectory + Path.DirectorySeparatorChar + "Scripts"); 
+            _scriptPaths.Add(Environment.CurrentDirectory + Path.DirectorySeparatorChar + "Scripts");
+            var baseDirectoryScripts = Path.Combine(AppContext.BaseDirectory, "Scripts");
+            if (!_scriptPaths.Contains(baseDirectoryScripts, StringComparer.OrdinalIgnoreCase))
+            {
+                _scriptPaths.Add(baseDirectoryScripts);
+            }
             _lua = new Lua();
             
             _environment = _lua.CreateEnvironment();

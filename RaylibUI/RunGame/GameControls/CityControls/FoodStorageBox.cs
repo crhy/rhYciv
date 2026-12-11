@@ -11,6 +11,12 @@ namespace RaylibUI.RunGame.GameControls.CityControls;
 
 public class FoodStorageBox : BaseControl
 {
+    /// <summary>
+    /// How far below the panel's top edge the first row of grain sits, at the
+    /// window's own scale. The granary heading is kept above it.
+    /// </summary>
+    public static int FirstGrainRowOffset(float scale) => (int)(15 * scale) + 3;
+
     private readonly CityWindow _cityWindow;
     private readonly Color _pen1, _pen2;
     private readonly Texture2D _foodIcon;
@@ -90,7 +96,8 @@ public class FoodStorageBox : BaseControl
             for (int col = 0; col < foodPerRow && count < foodStore; col++)
             {
                 Graphics.DrawTextureEx(_foodIcon,
-                    new Vector2((int)posX + wheat_spacing * col, Bounds.Y + 15 * _cityWindow.Scale + 3 + _iconHeight * row),
+                    new Vector2((int)posX + wheat_spacing * col,
+                        Bounds.Y + FirstGrainRowOffset(_cityWindow.Scale) + _iconHeight * row),
                     0f, IconScale, Color.White);
                 count++;
             }

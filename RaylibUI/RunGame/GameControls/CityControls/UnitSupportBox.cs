@@ -1,6 +1,8 @@
 using Model;
 using Model.Controls;
 using Model.Constants;
+using RhyCiv.Engine;
+using RhyCiv.Engine.IO;
 using Raylib_CSharp.Colors;
 using RaylibUI.BasicTypes;
 
@@ -75,6 +77,17 @@ public class UnitSupportBox : Listbox
                 Height = (int)Math.Ceiling(properties.Box.Height / properties.Rows * cityWindow.Scale)
             };
             groups.Add(group);
+        }
+
+        // An empty box said nothing about whether there was nothing to support or
+        // the list had failed to load, so it now says so (rq06 item 13).
+        if (groups.Count == 0)
+        {
+            groups.Add(new ListboxGroup
+            {
+                Elements = [new ListboxGroupElement { Text = Labels.For(LabelIndex.None), Xoffset = 0 }],
+                Height = (int)(12 * cityWindow.Scale)
+            });
         }
 
         return new ListboxDefinition()

@@ -24,7 +24,11 @@ public class CityButton : Button
     {
         Scale = _cityWindow.Scale;
 
-        FontSize = Math.Max(10, (int)Math.Round(_active.Look.CityWindowFontSize * Scale * 0.78f));
+        // One button style and size across the window (rq06 item 17). The buttons
+        // used to drop to a 10 pixel floor while every heading and bar label in the
+        // window keeps 13, so the bottom row read smaller than the rest of it.
+        FontSize = Math.Max(TextRendering.MinimumFittedFontSize,
+            (int)Math.Round(_active.Look.CityWindowFontSize * Scale * 0.78f));
 
         if (ManualLayout)
         {

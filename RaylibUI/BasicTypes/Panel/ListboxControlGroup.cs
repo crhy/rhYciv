@@ -150,6 +150,21 @@ public class ListboxControlGroup : ControlGroup
             var child = Controls[i];
             var element = _elements[i];
             offset = _elements[i].Xoffset ?? offset;
+
+            if (child is UnitDisplay unit)
+            {
+                // The sprite is centred across the cell it was given instead of
+                // pinned to its corner. OnResize used to put every child at
+                // (offset, 0), which undid the centring the constructor did and
+                // left the unit sitting up and to the left of the space the box
+                // gave it (rq06 item 15). It stays at the top of the row: the band
+                // under it belongs to the caption.
+                var cellWidth = element.Width ?? (Width > 0 ? Width : unit.GetPreferredWidth());
+                unit.Location = new(Math.Max(0, (cellWidth - unit.GetPreferredWidth()) / 2f), 0);
+                offset += cellWidth;
+                continue;
+            }
+
             child.Location = new Vector2(offset, 0);
             child.Width = element.Width ?? child.GetPreferredWidth();
             child.Height = element.Height ?? (Height > 0 ? Height : child.GetPreferredHeight());

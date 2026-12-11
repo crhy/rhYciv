@@ -39,7 +39,7 @@ public class CityTileMap : BaseControl
         _active = cityWindow.MainWindow.ActiveInterface;
         _props = _cityWindow.CityWindowProps;
         Click += OnClick;
-        _label = new CityLabel(_cityWindow, _props.Labels["ResourceMap"]);
+        _label = new CityLabel(_cityWindow, _props.Labels["CityRadius"]);
         Controls.Add(_label);
         _organizationLevel = cityWindow.City.GetOrganizationLevel(game.Rules);
     }
@@ -371,9 +371,11 @@ public class CityTileMap : BaseControl
         _viewElements = elements;
 
         _texture = Texture2D.LoadFromImage(image);
-        _scaleFactor = Width / (float)_texture.Value.Width;
-        
-        _offset = new Vector2(0, (Height - height * _scaleFactor) / 2f);
+        _scaleFactor = Math.Min(Width / (float)_texture.Value.Width,
+            Height / (float)_texture.Value.Height);
+
+        _offset = new Vector2((Width - width * _scaleFactor) / 2f,
+            (Height - height * _scaleFactor) / 2f);
         image.Unload();
     }
 }

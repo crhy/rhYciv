@@ -660,6 +660,18 @@ namespace RaylibUI
                     Console.WriteLine($"test-city: shields set to {last.ShieldsProgress}/{last.ItemInProduction?.Cost ?? 0}");
                 }
 
+                // RHYCIV_TEST_CITY_FOOD=N fills the granary before the window opens,
+                // so the grain rows and the storage line have something to inspect
+                // (rq06 item 9). Food storage is only updated at the end of a turn,
+                // so a city on the turn it is founded would otherwise show an empty
+                // granary however the drawing code behaves.
+                if (int.TryParse(Environment.GetEnvironmentVariable("RHYCIV_TEST_CITY_FOOD"), out var food)
+                    && food > 0)
+                {
+                    last.FoodInStorage = food;
+                    Console.WriteLine($"test-city: food in storage set to {food}");
+                }
+
                 // RHYCIV_TEST_FORTIFY=1 fortifies the garrison, which is the state
                 // the Units Present row is hardest to reach by hand and easiest to
                 // get wrong: the fortification marker is drawn beside a sprite a

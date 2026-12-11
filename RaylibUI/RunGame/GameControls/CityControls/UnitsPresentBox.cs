@@ -75,16 +75,23 @@ public class UnitsPresentBox : Listbox
         var rowHeight = (int)Math.Ceiling(properties.Box.Height / Math.Max(1, properties.Rows) * cityWindow.Scale);
         var fontSize = Math.Max(10, (int)Math.Round(active.Look.CityWindowFontSize * cityWindow.Scale * 0.72f));
         var (captionBand, spriteHeight) = UnitsPresentRowLayout(rowHeight, fontSize);
+        var cellWidth = (int)(properties.Box.Width / Math.Max(1, properties.Columns) * cityWindow.Scale);
 
         List<ListboxGroup> groups = [];
         foreach (var unit in units)
         {
+            // The caption is the unit's own name (rq06 item 15). It used to be the
+            // unit's home city, which is empty for a unit with no home at all --
+            // the box then showed a nameless sprite. A long name is fitted down to
+            // the width of its cell rather than spilling over its neighbour.
+            var nameSize = TextRendering.FitFontSize(active.Look.CityWindowFont, unit.Name, fontSize,
+                cellWidth - 4, minimumSize: 10);
             var group = new ListboxGroup()
             {
                 Elements = [
                     new ListboxGroupElement { Unit = unit, Game = cityWindow.CurrentGameScreen.Game,
                         ScaleIcon = UnitScaleFor(cityWindow, properties, spriteHeight)},
-                    new ListboxGroupElement { Text = ShortCityName(unit.HomeCity), Xoffset = 0, 
+                    new ListboxGroupElement { Text = unit.Name, TextSizeOverride = nameSize, Xoffset = 0, 
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom }],
                 Height = rowHeight
             };
@@ -110,11 +117,12 @@ public class UnitsPresentBox : Listbox
 
     /// <summary>
     /// Splits one row of the box into the sprite area and the caption band. The
-    /// home-city name used to be drawn across the whole row height at the bottom,
-    /// straight over the sprite - the rc1 screenshot has "Bib" printed on a
-    /// fortified warrior. The caption now gets a band of its own at the bottom of
-    /// the row and the sprite shrinks to the space above it; the band never takes
-    /// more than half the row, so the sprite stays readable at any window scale.
+    /// caption used to be drawn across the whole row height at the bottom,
+    /// straight over the sprite - the rc1 screenshot has the home-city name
+    /// printed on a fortified warrior. The caption now gets a band of its own at
+    /// the bottom of the row and the sprite shrinks to the space above it; the
+    /// band never takes more than half the row, so the sprite stays readable at
+    /// any window scale.
     /// </summary>
     internal static (int CaptionBand, int SpriteHeight) UnitsPresentRowLayout(int rowHeight, int fontSize)
     {
@@ -142,28 +150,6 @@ public class UnitsPresentBox : Listbox
         CityUnitMenu.Show(_cityWindow, unit);
     }
 
-
-    /// <summary>
-    /// Returns 3 character city name
-    /// </summary>
-    /// <param name="city"></param>
-    /// <returns></returns>
-    /// <summary>
-    /// The caption under a unit is its own home city, which is what Civ II shows and
-    /// what makes the box useful. It used to be the city being looked at, so a unit
-    /// merely passing through was labelled as if it belonged here - and a unit with
-    /// no home at all still got a name.
-    /// </summary>
-    private static string ShortCityName(City? city)
-    {
-        if (city == null)
-        {
-            return string.Empty;
-        }
-
-        return city.Name.Length < 3 ? city.Name : city.Name[..3];
-    }
-
     /// <summary>
     /// How large to draw a unit in one cell of this box. The old value was a fixed
     /// 0.82 that took no account of the city window's scale, so at the default 1.5
@@ -179,7 +165,7 @@ public class UnitsPresentBox : Listbox
         }
 
         // Fit the row's sprite area, not the whole row: the caption band below it
-        // belongs to the home-city name, and drawing the sprite through it is what
+        // belongs to the unit's name, and drawing the sprite through it is what
         // put the name on top of the unit (rc1 screenshot 06). Civ II sizes these
         // to the height of the row and lets neighbours overlap a little; fitting
         // the cell width as well shrank every unit to about seven tenths of the
