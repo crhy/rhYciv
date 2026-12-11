@@ -94,6 +94,28 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   towards their outer edge so the ground shows through, and river mouths fade
   water and banks together on every side along the same channel curve the river
   tile draws (rhY's 0.2.4 rc1 feedback, 2026-12-09).
+- Units draw at the map's zoom again: at zoom 8 the terrain, whale and sheep were
+  drawn large while the settler figures stayed about a quarter of the tile's
+  height and the production shield overlapped the figure. The figure and its
+  shield now share the terrain's zoom factor, with the shield in the tile's
+  top-left corner as in Civ II and the figure carried clear of it. Tests hold
+  the figure's share of the tile at zooms 1, 2 and 8 and pin the corner shield
+  (rq08 review, 2026-12-10).
+- The polar map edge ends in ocean instead of a white sawtooth strip with black
+  triangles under it: the diamond grid now continues past the map frame, so the
+  bottom row meets the frame as water does everywhere else and no black pixel
+  sits inside it. The captured frames go from 12625 and 52822 black pixels in
+  the bottom band at zooms 2 and 8 to none, and a test walks the filler row
+  (rq08 review, 2026-12-10).
+- The map review's other three readings are pinned rather than changed: land
+  terrains already blend across their shared diamond edges through the
+  coast-style feathered dither (the neighbour's ground reads 0.546 alpha at the
+  shared edge and 0.000 at the tile centre), flat-ocean tiles carry no seam
+  pixels at either zoom -- the "thin lines between water tiles" are ripple
+  texture -- and on seed 1337 the generator places 6.47 specials per 100 tiles
+  and 3.48 huts per 100 land tiles, about 1 per 29 land tiles against Civ II's
+  1 per 32, with only 17 of the 2794 ocean tiles holding a special that touches
+  land (rq08 review, 2026-12-10).
 
 ### Interface
 
