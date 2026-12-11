@@ -519,25 +519,14 @@ public class LocalPlayer : IPlayer
     }
 
     /// <summary>
-    /// The badge shown beside an advance in the research list, saying what kind of
-    /// advance it is. This used to read a 36x20 patch of the ICONS sheet, which the
-    /// standalone set fills with plain coloured rectangles, so every advance was a
-    /// flat swatch (#48).
+    /// The badge shown beside an advance in the research list. This used to read a
+    /// 36x20 patch of the ICONS sheet, which the standalone set fills with plain
+    /// coloured rectangles, so every advance was a flat swatch (#48); then it read
+    /// one of four category pictures, so advances of a kind shared a badge. The
+    /// set carries a picture named for each advance, and <see cref="AdvanceArt"/>
+    /// asks for that one (#rq07 item 5).
     /// </summary>
-    private static readonly string[] AdvanceCategoryArt =
-        ["academic", "applied", "military", "social"];
-
-    private static IImageSource GetClassicAdvanceIcon(Advance advance)
-    {
-        var category = advance.KnowledgeCategory;
-        if (category < 0 || category >= AdvanceCategoryArt.Length)
-        {
-            category = 1;
-        }
-
-        return new BitmapStorage(
-            System.IO.Path.Combine("Icons", "AdvanceCategories", $"{AdvanceCategoryArt[category]}.png"));
-    }
+    private static IImageSource GetClassicAdvanceIcon(Advance advance) => AdvanceArt.Source(advance);
 
     public void CantProduce(City city, IProductionOrder? newItem)
     {
