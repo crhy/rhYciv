@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Guard the settler-family art (rhYciv#200): settlers must not look like warriors.
+"""Guard the settler unit art (rhYciv#200, rhY's rc2 feedback): distinct from
+warriors, and framed like the sheet's other infantry.
 
 PIL + stdlib only; exits non-zero on any failure. Checks, in order:
 
   1. RaylibUI/FOSSart/Units/settlers.png is RGBA 300x300, keyed on a transparent
      background (alpha == 0 at (0,0)), with a non-empty alpha bounding box.
-  2. The sprite is a family at walking scale, not one blob: at least 3 separate
-     alpha clusters inside the bounding box (counted by flood-fill on alpha > 0).
+  2. It is framed like its neighbours, not a wide smear: the bounding box is a
+     tall figure (height >= 220px) no wider than 200px. The rc1 family
+     procession scaled to 290px wide drew, once the whole 300px canvas was fit
+     into the 64x48 unit box, as a low smear a third of the neighbours' height
+     per figure - rhY's rc2 "weird wrong settlers unit". The neighbours run
+     warriors 172x258 and engineers 152x260 at the 24-alpha edge.
   3. It is measurably distinct from warriors.png: the fraction of pixels that
-     both sprites cover opaquely and that are near-identical (channel-sum diff
+     both sprites cover opaquely and are near-identical (channel-sum diff
      <= 30) is <= 0.10. The old, warrior-cloned settlers measured 0.329.
   4. The clean-room sheet RaylibUI/FOSSart/Standalone/UNITS.png is up to date
      with the new art: its first unit cell (build_units index 0 == settlers, at
@@ -29,7 +34,8 @@ WARRIORS = REPO / "RaylibUI" / "FOSSart" / "Units" / "warriors.png"
 UNITS = REPO / "RaylibUI" / "FOSSart" / "Standalone" / "UNITS.png"
 
 MAX_DISTINCTNESS = 0.10
-MIN_CLUSTERS = 3
+MAX_FRAMING_WIDTH = 200
+MIN_FRAMING_HEIGHT = 220
 
 
 def fail(msg: str) -> None:
@@ -45,30 +51,6 @@ def load(path: Path) -> Image.Image:
 
 def alpha_bbox(im: Image.Image):
     return im.getchannel("A").getbbox()
-
-
-def alpha_clusters(im: Image.Image) -> int:
-    """4-connected components of alpha > 0, counted by flood-fill (no scipy)."""
-    from collections import deque
-
-    a = im.getchannel("A")
-    w, h = a.size
-    px = a.load()
-    seen = bytearray(w * h)
-    clusters = 0
-    for y in range(h):
-        for x in range(w):
-            if px[x, y] > 0 and not seen[y * w + x]:
-                clusters += 1
-                q = deque([(x, y)])
-                seen[y * w + x] = 1
-                while q:
-                    cx, cy = q.popleft()
-                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-                        if 0 <= nx < w and 0 <= ny < h and px[nx, ny] > 0 and not seen[ny * w + nx]:
-                            seen[ny * w + nx] = 1
-                            q.append((nx, ny))
-    return clusters
 
 
 def near_identical_fraction(a: Image.Image, b: Image.Image) -> float:
@@ -141,12 +123,15 @@ def main() -> int:
     bbox = alpha_bbox(settlers)
     if not bbox:
         fail("settlers.png has an empty alpha bounding box (fully transparent)")
-    print(f"  alpha bbox = {bbox}, size {bbox[2]-bbox[0]}x{bbox[3]-bbox[1]}")
+    width = bbox[2] - bbox[0]
+    height = bbox[3] - bbox[1]
+    print(f"  alpha bbox = {bbox}, size {width}x{height}")
 
-    clusters = alpha_clusters(settlers)
-    if clusters < MIN_CLUSTERS:
-        fail(f"settlers.png has {clusters} alpha cluster(s); a walking family needs >= {MIN_CLUSTERS}")
-    print(f"  alpha clusters = {clusters}")
+    if width > MAX_FRAMING_WIDTH or height < MIN_FRAMING_HEIGHT:
+        fail(f"settlers.png is framed like a wide smear, not like its neighbours: "
+             f"{width}x{height}px (neighbours: warriors 172x258, engineers 152x260; "
+             f"limits: width <= {MAX_FRAMING_WIDTH}, height >= {MIN_FRAMING_HEIGHT})")
+    print(f"  framing is a tall figure like the infantry neighbours ({width}x{height})")
 
     warriors = load(WARRIORS)
     frac = near_identical_fraction(settlers, warriors)
@@ -158,7 +143,7 @@ def main() -> int:
     check_sheet_has_new_art(settlers)
     print("  UNITS.png first cell contains the new settler")
 
-    print("OK: settler art is a distinct walking family and the sheet is fresh")
+    print("OK: settler art is distinct from warriors, framed like its neighbours, and the sheet is fresh")
     return 0
 
 

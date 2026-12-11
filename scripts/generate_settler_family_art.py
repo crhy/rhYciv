@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
-"""Draw the settler unit as a small family walking out to found a city.
+"""Draw the settler unit as one pioneer on the move, framed like its neighbours.
 
 rhYciv#200: the shipped settlers sprite was the warrior's silhouette with the
 sword painted off, so on the map a settler and a warrior read as the same blob.
-This generator composes a genuinely different sprite: two adults and two small
-children on the move, one adult shouldering a bedroll, a packed hand-cart at the
-end of the line, and no weapons or shields anywhere.
+The first answer (rq03) drew a whole family procession and then scaled it to
+nearly fill the 300px canvas the way the chariot does - 290px of content where
+the infantry neighbours run 120-133px. Every consumer fits the whole canvas into
+the 64x48 unit box, so the family drew as a low wide smear with each figure a
+third of the neighbours' size: rhY's rc2 "weird wrong settlers unit".
+
+This generator composes the sprite the way the sheet's own infantry frames it -
+warriors 133x237, engineers 120x240, phalanx 123x250, feet ~50px above the
+canvas bottom - as a single pioneer walking out to found a city: a bedroll slung
+over the shoulder, a staff planted in front, no weapons or shields anywhere. The
+load and the warm palette keep it distinct from a warrior (the near-identical
+fraction against warriors.png stays under the 0.10 guard in
+scripts/test_settler_family_art.py).
 
 It is deterministic (seeded) and hand-made per docs/notes/rhyciv-generated-art-direction.md:
-every contour gets a fixed wobble, the figures are spaced with a jitter instead
-of a ruler, and the family is drawn pass by pass (silhouettes, then their
-details) so the outlines join rather than stack. The palette is the warm brown
-and ochre language of the rest of the unit art.
+every contour gets a fixed wobble and the figure is drawn pass by pass
+(silhouettes, then their details) so the outlines join rather than stack. The
+palette is the warm brown and ochre language of the rest of the unit art.
 
 Usage:
     python3 scripts/generate_settler_family_art.py [out.png]
@@ -44,7 +53,6 @@ BUNDLE = (224, 206, 176)
 BUNDLE_LO = (188, 164, 128)
 WOOD = (120, 80, 44)
 WOOD_LO = (78, 50, 26)
-WHEEL = (70, 48, 28)
 
 
 def wobble_poly(points, rng, amount=2.2):
@@ -84,68 +92,53 @@ def body(draw, cx, top, height, half_top, half_bottom, color, rng):
               fill=BODY_HI, width=max(1, int(half_top // 3)))
 
 
-def adult(draw, cx, ground, scale, rng, tilt=0.0):
-    """A standing adult: legs, robe, head, one arm. Returns nothing."""
-    leg_h = int(46 * scale)
-    torso_h = int(70 * scale)
-    head_r = int(15 * scale)
-    hip = ground - leg_h
-    # two short legs
-    draw.line((int(cx - 7 * scale), ground, int(cx - 6 * scale), hip), fill=BODY_LO, width=max(2, int(7 * scale)))
-    draw.line((int(cx + 7 * scale), ground, int(cx + 6 * scale), hip), fill=BODY_LO, width=max(2, int(7 * scale)))
-    color = CLOTH if tilt < 0 else CLOTH_HI
-    body(draw, cx, hip - torso_h, torso_h, 15 * scale, 21 * scale, color, rng)
-    top = hip - torso_h
-    # a neck so the head joins the torso rather than floating above it (join, not stack)
-    draw.rectangle((int(cx - 6 * scale), int(top - 6), int(cx + 6 * scale), int(top + 6)), fill=SKIN)
-    head(draw, cx, top - head_r + 5, head_r, rng)
-    # a single arm at the side (no weapon, no shield)
-    draw.line((int(cx - 16 * scale), int(top + 6 * scale), int(cx - 20 * scale), int(hip - 4 * scale)),
-              fill=color, width=max(2, int(6 * scale)))
-
-
-def child(draw, cx, ground, scale, rng):
-    """A small child - shorter, rounder head, one piece body."""
-    body_h = int(40 * scale)
-    head_r = int(15 * scale)
-    hip = ground
-    body(draw, cx, hip - body_h, body_h, 11 * scale, 14 * scale, BODY, rng)
-    top = hip - body_h
-    draw.rectangle((int(cx - 4 * scale), int(top - 4), int(cx + 4 * scale), int(top + 4)), fill=SKIN)
-    head(draw, cx, top - head_r + 4, head_r, rng)
-
-
-def bedroll_over_shoulder(draw, cx, cy, rng):
+def bedroll_over_shoulder(draw, cx, cy, s, rng):
     """A rolled bedroll slung across the back - the settler's load, not a weapon."""
-    draw.ellipse((cx - 12, cy - 8, cx + 12, cy + 8), fill=BUNDLE, outline=OUTLINE)
-    for off in (-6, 0, 6):
-        draw.line((cx - 10, cy + off, cx + 10, cy + off), fill=BUNDLE_LO, width=2)
+    rx, ry = 15 * s, 10 * s
+    draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=BUNDLE, outline=OUTLINE)
+    for off in (-ry // 2, 0, ry // 2):
+        draw.line((int(cx - rx * 0.7), int(cy + off), int(cx + rx * 0.7), int(cy + off)),
+                  fill=BUNDLE_LO, width=2)
 
 
-def cart(draw, cx, ground, rng):
-    """A packed two-wheel hand-cart at the tail of the family.
+def pioneer(draw, cx, ground, s, rng):
+    """One pioneer walking out to found a city, at the sheet's infantry scale.
 
-    Drawn as a low plank bed with a bundled load on top and one wheel below -
-    not a solid box, which would read as a wall in silhouette.
+    The neighbours frame a single figure nearly edge to edge in the 300px canvas
+    (warriors 133x237, engineers 120x240) and every consumer fits the whole canvas
+    into the 64x48 unit box, so the figure is composed at that size directly:
+    feet near the bottom, head near the top, a walking stride, the bedroll across
+    the back and a staff planted in front. No weapons, no shield - the load is the
+    thing that says settler.
     """
-    bed_y = ground - 34
-    x0, x1 = cx - 30, cx + 24
-    # the plank bed: a short bar, hand-jittered
-    draw.polygon(wobble_poly([(x0, bed_y), (x1, bed_y), (x1, bed_y + 8), (x0, bed_y + 8)], rng, 1.2),
-                 fill=WOOD, outline=OUTLINE)
-    # bundled bedroll + sack riding on the bed
-    draw.ellipse((x0 + 3, bed_y - 16, cx + 2, bed_y + 1), fill=BUNDLE, outline=OUTLINE)
-    draw.line((x0 + 6, bed_y - 8, cx, bed_y - 8), fill=BUNDLE_LO, width=2)
-    draw.ellipse((cx + 1, bed_y - 12, x1 - 3, bed_y), fill=BUNDLE_LO, outline=OUTLINE)
-    # one visible spoked wheel under the bed
-    wy = ground - 12
-    cxw = cx - 6
-    for rr in (16, 7):
-        draw.ellipse((cxw - rr, wy - rr, cxw + rr, wy + rr), fill=WHEEL, outline=OUTLINE)
-    draw.line((cxw, wy - 7, cxw, wy + 7), fill=WOOD_LO, width=2)
-    draw.line((cxw - 7, wy, cxw + 7, wy), fill=WOOD_LO, width=2)
-    # the tongue reaching forward to the walking family
-    draw.line((int(x0), int(bed_y + 4), int(x0 - 22), int(ground - 20)), fill=WOOD_LO, width=3)
+    leg_h = int(46 * s)
+    torso_h = int(70 * s)
+    head_r = int(15 * s)
+    hip = ground - leg_h
+    torso_top = hip - torso_h
+
+    # legs in a walking stride: one planted forward, one trailing back
+    draw.line((int(cx - 6 * s), hip, int(cx - 19 * s), ground), fill=BODY_LO,
+              width=max(3, int(8 * s)))
+    draw.line((int(cx + 6 * s), hip, int(cx + 22 * s), ground), fill=BODY_LO,
+              width=max(3, int(8 * s)))
+
+    body(draw, cx, torso_top, torso_h, 15 * s, 21 * s, CLOTH_HI, rng)
+
+    # the bedroll goes on before the arm, so the shoulder joins it (join, not stack)
+    bedroll_over_shoulder(draw, cx - 29 * s, torso_top + 9 * s, s, rng)
+
+    # a neck so the head joins the torso rather than floating above it
+    draw.rectangle((int(cx - 6 * s), int(torso_top - 6), int(cx + 6 * s), int(torso_top + 6)), fill=SKIN)
+    head(draw, cx, torso_top - head_r + 5, head_r, rng)
+
+    # the forward arm, hand on the staff; the staff is planted ahead of the stride
+    draw.line((int(cx + 14 * s), int(torso_top + 8 * s), int(cx + 26 * s), int(hip - 6 * s)),
+              fill=CLOTH_HI, width=max(2, int(7 * s)))
+    draw.line((int(cx + 24 * s), int(torso_top - 4), int(cx + 50 * s), ground - 8),
+              fill=WOOD, width=max(3, int(5 * s)))
+    draw.line((int(cx + 24 * s), int(torso_top - 4), int(cx + 30 * s), int(torso_top + 14 * s)),
+              fill=WOOD_LO, width=2)
 
 
 def compose():
@@ -153,23 +146,10 @@ def compose():
     img = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    ground = 248
-
-    # --- pass 1: silhouettes, spaced with a jitter, walking left to right ---
-    # a small family on the move: parent, toddler, parent, child, packed cart.
-    # adult A (leading, shoulders a bedroll)
-    x0 = 70 + rng.randint(-3, 3)
-    adult(draw, x0, ground, 1.0, rng, tilt=-1)
-    bedroll_over_shoulder(draw, x0 - 16, ground - 108, rng)
-    # child 1 (toddler) trotting beside adult A
-    child(draw, x0 + 30 + rng.randint(-2, 2), ground - 1, 0.55, rng)
-    # adult B (the second parent, slightly shorter, closer to centre)
-    x1 = 140 + rng.randint(-3, 3)
-    adult(draw, x1, ground, 0.94, rng, tilt=1)
-    # child 2 a bit behind adult B, clear of the cart
-    child(draw, x1 + 36 + rng.randint(-2, 2), ground - 1, 0.5, rng)
-    # --- packed hand-cart at the tail (separate cluster) ---
-    cart(draw, 236 + rng.randint(-3, 3), ground, rng)
+    # Feet at 246 and the figure at scale 1.7 land the same framing the infantry
+    # neighbours use: content ~155-167px wide at the 24-alpha edge, ~245px tall,
+    # centred a little left of the canvas like warriors and engineers.
+    pioneer(draw, 140, 246, 1.7, rng)
 
     return img
 
@@ -197,45 +177,10 @@ def apply_hand_edges(img):
     return Image.fromarray(np.clip(merged, 0, 255).astype(np.uint8))
 
 
-# How the reframed family is placed on the canvas. The other unit art runs
-# nearly edge to edge with its feet near the bottom (warriors 28px of air below,
-# chariot 3px, horsemen 55px); the family is set down the same way.
-REFRAME_WIDTH = 290
-REFRAME_BOTTOM_GAP = 28
-
-
-def reframe(img):
-    """Fit the family to the canvas the way the rest of the unit art is framed.
-
-    The family is a wide, low procession. Left at composition scale its drawn
-    content is 216x147 in the middle of the 300x300 canvas, and every consumer
-    that fits the whole canvas - the map, city windows, status panels - draws it
-    at little more than half the height of the taller units, which is how the
-    rc1 screenshot came to show the settler as a tiny icon. Crop to the drawn
-    content, scale it up to nearly fill the canvas width (the width the other
-    wide units run at), and set it down with the feet near the bottom.
-    """
-    bounds = img.getchannel("A").getbbox()
-    if bounds is None:
-        return img
-
-    content = img.crop(bounds)
-    scale = REFRAME_WIDTH / content.width
-    content = content.resize((REFRAME_WIDTH, max(1, round(content.height * scale))),
-                             Image.Resampling.LANCZOS)
-
-    out = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-    x = (CANVAS - content.width) // 2
-    y = CANVAS - REFRAME_BOTTOM_GAP - content.height
-    out.alpha_composite(content, (x, y))
-    return out
-
-
 def main() -> int:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT
     img = compose()
     img = apply_hand_edges(img)
-    img = reframe(img)
     # keep it keyed on a fully transparent background: alpha at (0,0) is 0
     a = np.array(img)
     a[0, 0, 3] = 0
