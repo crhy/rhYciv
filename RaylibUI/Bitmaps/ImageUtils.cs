@@ -515,6 +515,21 @@ public static class ImageUtils
         var unitRenderScale = GetUnitRenderScale(unitImage, unitTexture, logicalSize);
         var unitDrawOffset = GetUnitDrawOffset(unitImage, unitTexture, logicalSize, unitRenderScale);
 
+        // rq08 item 1 (rhY, 2026-12-10): on the map the shield takes the tile's
+        // top-left corner as in Civ II, and a fitted figure is carried right to
+        // its edge so the shield covers nothing. The city window, status rows and
+        // the city tile map draw the classic icon (useMapArt false) and keep the
+        // original offsets.
+        var shieldPlacement = shield.Offset;
+        var figurePlacement = unitDrawOffset;
+        if (useMapArt)
+        {
+            shieldPlacement = GetMapShieldOffset(shield, active.UnitImages.UnitRectangle.Height);
+            figurePlacement = GetMapFigureOffset(unitDrawOffset,
+                unitTexture.Width * unitRenderScale, logicalSize.X,
+                shieldPlacement.X + shieldLogicalSize.X);
+        }
+
         var tile = unit.CurrentLocation;
 
         if (shield.ShieldInFrontOfUnit)
@@ -522,7 +537,7 @@ public static class ImageUtils
             // Unit
             viewElements.Add(new TextureElement(location: loc, texture: unitTexture,
                 tile: tile, isShaded: unit.Order == (int)OrderType.Sleep,
-                offset: unitDrawOffset, renderScale: unitRenderScale, maxDrawSize: logicalSize));
+                offset: figurePlacement, renderScale: unitRenderScale, maxDrawSize: logicalSize));
         }
 
         // Stacked shield
@@ -535,14 +550,14 @@ public static class ImageUtils
                     location: loc,
                     texture: GetHighResolutionUnitShieldTexture(active, shieldColour, baseShieldTexture,
                         shield, ShieldLayer.Shadow),
-                    tile: tile, offset: shield.Offset + stackShadowOffset,
+                    tile: tile, offset: shieldPlacement + stackShadowOffset,
                     renderScale: shieldRenderScale, maxDrawSize: shieldLogicalSize));
             }
             viewElements.Add(new TextureElement(
                 location: loc,
                 texture: GetHighResolutionUnitShieldTexture(active, shieldColour, baseShieldTexture,
                     shield, ShieldLayer.Back),
-                tile: tile, offset: shield.Offset + shield.StackingOffset,
+                tile: tile, offset: shieldPlacement + shield.StackingOffset,
                 renderScale: shieldRenderScale, maxDrawSize: shieldLogicalSize));
         }
 
@@ -552,7 +567,7 @@ public static class ImageUtils
             viewElements.Add(new TextureElement(location: loc,
                 texture: GetHighResolutionUnitShieldTexture(active, shieldColour, baseShieldTexture,
                     shield, ShieldLayer.Shadow),
-                tile: tile, offset: shield.Offset + shield.ShadowOffset,
+                tile: tile, offset: shieldPlacement + shield.ShadowOffset,
                 renderScale: shieldRenderScale, maxDrawSize: shieldLogicalSize));
         }
 
@@ -560,24 +575,25 @@ public static class ImageUtils
         // original Civ2 logical shield size so maximum zoom does not magnify the
         // original low-resolution shield pixels.
         viewElements.Add(new TextureElement(location: loc,
-            texture: shieldTexture, tile: tile, offset: shield.Offset,
+            texture: shieldTexture, tile: tile, offset: shieldPlacement,
             renderScale: shieldRenderScale, maxDrawSize: shieldLogicalSize));
 
         // Health bar
         viewElements.Add(new HealthBar(location: loc,
             tile: tile, unit.RemainingHitpoints, unit.HitpointsBase,
-            offset: shield.Offset + shield.HPbarOffset, shield));
+            offset: shieldPlacement + shield.HPbarOffset, shield));
 
         // Orders text
         var shieldText = GetOrderShieldText(unit, game);
         viewElements.Add(new TextElement(shieldText, loc, shield.OrderTextHeight,
-            tile, shield.Offset + shield.OrderOffset));
+            tile, shieldPlacement + shield.OrderOffset));
 
         // UI Additions-style exact work counter for settlers and engineers.
         if (useMapArt && unit is Unit { Counter: > 0, AiRole: Model.Constants.AiRoleType.Settle } worker)
         {
             viewElements.Add(new TextElement(worker.Counter.ToString(), loc, 12, tile,
-                new Vector2(logicalSize.X / 2f, 3), Color.White, new Color(0, 0, 0, 210)));
+                new Vector2(figurePlacement.X + unitTexture.Width * unitRenderScale / 2f, 3),
+                Color.White, new Color(0, 0, 0, 210)));
         }
 
         if (!shield.ShieldInFrontOfUnit)
@@ -585,7 +601,7 @@ public static class ImageUtils
             // Unit
             viewElements.Add(new TextureElement(location: loc, texture: unitTexture,
                 tile: tile, isShaded: unit.Order == (int)OrderType.Sleep,
-                offset: unitDrawOffset, renderScale: unitRenderScale, maxDrawSize: logicalSize));
+                offset: figurePlacement, renderScale: unitRenderScale, maxDrawSize: logicalSize));
         }
 
         if (unit.Order == (int)OrderType.Fortified)
@@ -866,14 +882,25 @@ public static class ImageUtils
 
     private static float GetUnitRenderScale(UnitImage unitImage, Texture2D unitTexture, Vector2 logicalSize)
     {
-        var renderScale = unitImage.DrawScale > 0 ? unitImage.DrawScale : 1f;
-        if (unitTexture.Width <= 0 || unitTexture.Height <= 0 || logicalSize.X <= 0 || logicalSize.Y <= 0)
+        return FittedRenderScale(unitTexture.Width, unitTexture.Height, unitImage.DrawScale, logicalSize);
+    }
+
+    /// <summary>
+    /// How much of the source texture the unit art is drawn at: the loader's draw
+    /// scale when it set one, otherwise fitted into the logical Civ2 unit cell.
+    /// Extracted from <see cref="GetUnitRenderScale"/> so the map-unit tests can
+    /// pin the zoom arithmetic without a GPU context (rq08 item 1).
+    /// </summary>
+    internal static float FittedRenderScale(int textureWidth, int textureHeight, float drawScale, Vector2 logicalSize)
+    {
+        var renderScale = drawScale > 0 ? drawScale : 1f;
+        if (textureWidth <= 0 || textureHeight <= 0 || logicalSize.X <= 0 || logicalSize.Y <= 0)
         {
             return renderScale;
         }
 
-        var drawWidth = unitTexture.Width * renderScale;
-        var drawHeight = unitTexture.Height * renderScale;
+        var drawWidth = textureWidth * renderScale;
+        var drawHeight = textureHeight * renderScale;
         if (drawWidth <= logicalSize.X && drawHeight <= logicalSize.Y)
         {
             return renderScale;
@@ -881,7 +908,7 @@ public static class ImageUtils
 
         // Defensive fallback for any UI path that receives a high-resolution FOSS
         // texture before UnitLoader has populated DrawScale metadata.
-        return MathF.Max(0.01f, MathF.Min(logicalSize.X / unitTexture.Width, logicalSize.Y / unitTexture.Height));
+        return MathF.Max(0.01f, MathF.Min(logicalSize.X / textureWidth, logicalSize.Y / textureHeight));
     }
 
     private static Vector2 GetUnitDrawOffset(UnitImage unitImage, Texture2D unitTexture, Vector2 logicalSize, float renderScale)
@@ -897,6 +924,40 @@ public static class ImageUtils
             MathF.Max(0, (logicalSize.X - drawWidth) / 2f),
             MathF.Max(0, logicalSize.Y - drawHeight));
     }
+
+    /// <summary>
+    /// Civ II tiles are 64x32 (TerrainSet). The map's unit box is the 64x48 unit
+    /// rectangle anchored to the tile's bottom edge, so its top sits 16px above
+    /// the tile's top edge (48 - 32).
+    /// </summary>
+    private const int MapTileHeight = 32;
+
+    /// <summary>
+    /// rq08 item 1 (rhY, 2026-12-10): on the map the unit shield sits in the
+    /// tile's top-left corner as in Civ II, a couple of pixels inside it.
+    /// </summary>
+    private const int MapShieldCornerInset = 2;
+
+    /// <summary>
+    /// Where the shield sits on the map: the tile's top-left corner. The unit
+    /// box's top is the tile height above it, so the corner offset carries the
+    /// shield down by that rise plus the inset. Offsets scale with the map zoom
+    /// at draw time, so the corner lands on the tile at every zoom.
+    /// </summary>
+    internal static Vector2 GetMapShieldOffset(UnitShield shield, float unitBoxHeight) =>
+        new Vector2(shield.Offset.X, unitBoxHeight - MapTileHeight + MapShieldCornerInset);
+
+    /// <summary>
+    /// Where a fitted figure sits on the map: carried right to the shield's right
+    /// edge so the corner shield covers nothing (rq08 item 1). Art that fills the
+    /// whole unit rectangle - the classic sheet - keeps its centred placement,
+    /// which is how it was always drawn against the shield.
+    /// </summary>
+    internal static Vector2 GetMapFigureOffset(Vector2 centredOffset, float drawnWidth, float logicalWidth,
+        float shieldRightEdge) =>
+        drawnWidth < logicalWidth && centredOffset.X < shieldRightEdge
+            ? new Vector2(shieldRightEdge, centredOffset.Y)
+            : centredOffset;
 
     private static string GetOrderShieldText(IUnit unit, IGame game)
     {

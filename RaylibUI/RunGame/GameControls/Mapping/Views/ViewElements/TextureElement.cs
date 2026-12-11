@@ -57,24 +57,36 @@ public class TextureElement : IViewElement
             Graphics.BeginShaderMode(Shaders.Grayscale);
         }
 
-        var drawScale = scale * RenderScale;
-        if (MaxDrawSize is { } maxDrawSize && Texture.Width > 0 && Texture.Height > 0)
-        {
-            var maxWidth = Math.Max(1f, maxDrawSize.X * scale);
-            var maxHeight = Math.Max(1f, maxDrawSize.Y * scale);
-            drawScale = Math.Min(drawScale, Math.Min(maxWidth / Texture.Width, maxHeight / Texture.Height));
-        }
-
         Graphics.DrawTextureEx(Texture,
             adjustedLocation + Offset * scale,
             0f,
-            Math.Max(0.01f, drawScale),
+            FittedDrawScale(scale, RenderScale, MaxDrawSize, Texture.Width, Texture.Height),
             Color.White);
 
         if (isShaded)
         {
             Graphics.EndShaderMode();
         }
+    }
+
+    /// <summary>
+    /// The scale a texture is drawn at: its render scale under the current map
+    /// zoom, clamped so it never grows past its logical footprint at that zoom.
+    /// Extracted from <see cref="Draw"/> so the map-unit tests can pin the zoom
+    /// arithmetic without a GPU context (rq08 item 1).
+    /// </summary>
+    internal static float FittedDrawScale(float scale, float renderScale, Vector2? maxDrawSize,
+        int textureWidth, int textureHeight)
+    {
+        var drawScale = scale * renderScale;
+        if (maxDrawSize is { } drawSize && textureWidth > 0 && textureHeight > 0)
+        {
+            var maxWidth = Math.Max(1f, drawSize.X * scale);
+            var maxHeight = Math.Max(1f, drawSize.Y * scale);
+            drawScale = Math.Min(drawScale, Math.Min(maxWidth / textureWidth, maxHeight / textureHeight));
+        }
+
+        return Math.Max(0.01f, drawScale);
     }
 
     public IViewElement CloneForLocation(Vector2 newLocation)
