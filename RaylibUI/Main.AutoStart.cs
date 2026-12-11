@@ -276,6 +276,16 @@ namespace RaylibUI
                 PlaceUnitsForReview(game, unitScreen, wantedUnits);
             }
 
+            // RHYCIV_TEST_RIVERS=1 centres the map on the river stretch nearest the
+            // player's start, so a headless render can judge how the river overlay
+            // draws: joins across tile edges, the taper along the course, and how a
+            // mouth meets the coast.
+            var riverScene = Environment.GetEnvironmentVariable("RHYCIV_TEST_RIVERS");
+            if (!string.IsNullOrWhiteSpace(riverScene) && _activeScreen is RunGame.GameScreen riverScreen)
+            {
+                CenterOnRiverForReview(game, riverScreen);
+            }
+
             // RHYCIV_OPEN_MENU=NAME (or a zero-based index) opens that top-menu
             // dropdown after start, so the menu bar in its open state can be
             // captured headlessly the way a dialog or the city window can.
@@ -670,6 +680,58 @@ namespace RaylibUI
             }
 
             screen.MapControl.ForceRedraw = true;
+        }
+
+        // Centres the map on a river stretch near the player's first unit. The tile
+        // picked carries the most river neighbours within the map, so the view window
+        // lands on a joined course rather than a lone segment; ties fall back to the
+        // tile nearest the start, the ground a player's first turn sees.
+        private static void CenterOnRiverForReview(Game game, RunGame.GameScreen screen)
+        {
+            var civ = game.GetPlayerCiv;
+            var from = civ.Units.FirstOrDefault(u => !u.Dead)?.CurrentLocation;
+            if (from is null)
+            {
+                Console.WriteLine("test-rivers: no unit to measure the distance from");
+                return;
+            }
+
+            var map = from.Map;
+            Model.Core.Mapping.Tile? best = null;
+            var bestNeighbours = -1;
+            var bestDistance = int.MaxValue;
+            for (var y = 0; y < map.YDim; y++)
+            {
+                for (var x = 0; x < map.XDim; x++)
+                {
+                    var tile = map.Tile[x, y];
+                    if (!tile.River)
+                    {
+                        continue;
+                    }
+
+                    var riverNeighbours = tile.Neighbours().Count(n => n.River);
+                    var distance = Math.Abs(tile.X - from.X) + Math.Abs(tile.Y - from.Y);
+                    if (riverNeighbours > bestNeighbours ||
+                        (riverNeighbours == bestNeighbours && distance < bestDistance))
+                    {
+                        bestNeighbours = riverNeighbours;
+                        bestDistance = distance;
+                        best = tile;
+                    }
+                }
+            }
+
+            if (best is null)
+            {
+                Console.WriteLine("test-rivers: no river tile on the map");
+                return;
+            }
+
+            Console.WriteLine($"test-rivers: centring on river tile {best.X},{best.Y} " +
+                              $"({bestNeighbours} river neighbours, {bestDistance} tiles from the start)");
+            screen.SetViewAnchor(best);
+            screen.ForceRedraw();
         }
 
         /// <summary>
