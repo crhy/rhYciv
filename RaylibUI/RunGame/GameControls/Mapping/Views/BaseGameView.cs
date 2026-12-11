@@ -222,6 +222,14 @@ public abstract class BaseGameView : IGameView
                 }
             }
 
+            // rq08 item 3 (rhY, 2026-12-10): the world ends at its first and last
+            // rows, and the view can run past either edge -- the black background
+            // then showed through under the polar row as a band and triangles.
+            // The diamond grid continues past the edges with plain ocean tiles.
+            DrawEdgeFiller(image, activeInterface.TileSets[map.MapIndex], dim, RenderScale,
+                _offsets.X, _offsets.Y, map.YDim, _xShift / 2, map.XDim, map.Flat,
+                ViewWidth, ViewHeight);
+
             this.BaseImage = Texture2D.LoadFromImage(image);
             this.BaseImage.SetFilter(TextureFilter.Bilinear);
             this.Elements = elements.ToArray();
@@ -268,6 +276,118 @@ public abstract class BaseGameView : IGameView
         }
 
         TileCompositor.Blend(destination, drawable, (int)target.X, (int)target.Y);
+    }
+
+    /// <summary>
+    /// rq08 item 3 (rhY, 2026-12-10): the world ends at its first and last rows,
+    /// and the view can run past either edge. The black background then showed
+    /// through under the polar row as a band and triangles inside the map frame.
+    /// <para>
+    /// The diamond grid is continued past the edges with plain ocean tiles -- the
+    /// same stagger the map's own rows use -- so the polar row ends in a ragged,
+    /// natural glacier edge and nothing black is left inside the frame. Rows are
+    /// drawn only while they still reach into the view, so a view that stays
+    /// inside the map does no extra work.
+    /// </para>
+    /// </summary>
+    internal static void DrawEdgeFiller(Image destination, TerrainSet tileSet, MapDimensions dim,
+        float renderScale, float offsetX, float offsetY, int rowCount, int columnStart,
+        int columnCount, bool flat, int viewWidth, int viewHeight)
+    {
+        var source = tileSet.HighResBaseTiles && tileSet.Sea.Length > 0
+            ? tileSet.Sea[0]
+            : tileSet.BaseTiles.Length > (int)TerrainType.Ocean
+                ? tileSet.BaseTiles[(int)TerrainType.Ocean]
+                : null;
+        if (source == null || dim.HalfHeight <= 0 || dim.TileHeight <= 0 ||
+            dim.TileWidth <= 0 || dim.TotalWidth <= 0)
+        {
+            return;
+        }
+
+        var filler = Images.ExtractBitmap(source).Copy();
+        var drawnWidth = (int)(dim.TileWidth * renderScale);
+        var drawnHeight = (int)(dim.TileHeight * renderScale);
+        var fastCompose = TileCompositor.CanCompose(destination) && drawnWidth > 0 && drawnHeight > 0;
+        if (fastCompose)
+        {
+            filler.Resize(drawnWidth, drawnHeight);
+        }
+
+        try
+        {
+            // Below the last row, for as long as the rows still reach the view.
+            for (var row = rowCount; row * dim.HalfHeight - offsetY <= viewHeight; row++)
+            {
+                DrawFillerRow(destination, filler, fastCompose, dim, renderScale, offsetX,
+                    row * dim.HalfHeight - offsetY, row % 2, columnStart, columnCount, flat, viewWidth);
+            }
+
+            // Above the first row, for as long as they reach down into the view.
+            for (var row = -1; row * dim.HalfHeight - offsetY + dim.TileHeight > 0; row--)
+            {
+                DrawFillerRow(destination, filler, fastCompose, dim, renderScale, offsetX,
+                    row * dim.HalfHeight - offsetY, ((row % 2) + 2) % 2, columnStart, columnCount, flat, viewWidth);
+            }
+        }
+        finally
+        {
+            filler.Unload();
+        }
+    }
+
+    /// <summary>
+    /// One row of the edge filler, placed exactly where a map row of the same
+    /// number would sit -- the same start and the same wrap -- so its diamonds
+    /// interlock with the map's own edge row.
+    /// </summary>
+    private static void DrawFillerRow(Image destination, Image filler, bool fastCompose,
+        MapDimensions dim, float renderScale, float offsetX, float ypos, int parity,
+        int columnStart, int columnCount, bool flat, int viewWidth)
+    {
+        var xpos = -offsetX + parity * dim.HalfWidth;
+        if (!flat && xpos + dim.TotalWidth < viewWidth)
+        {
+            if (viewWidth >= dim.TotalWidth)
+            {
+                xpos = -offsetX + parity * dim.HalfWidth;
+            }
+            else
+            {
+                xpos += dim.TotalWidth;
+            }
+        }
+
+        for (var col = columnStart; col < columnStart + columnCount; col++)
+        {
+            if (xpos >= -dim.TileWidth)
+            {
+                if (xpos >= viewWidth)
+                {
+                    if (!flat)
+                    {
+                        xpos -= dim.TotalWidth;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                var target = new Rectangle(xpos * renderScale, ypos * renderScale,
+                    dim.TileWidth * renderScale, dim.TileHeight * renderScale);
+                if (fastCompose)
+                {
+                    TileCompositor.Blend(destination, filler, (int)target.X, (int)target.Y);
+                }
+                else
+                {
+                    destination.Draw(filler, new Rectangle(0, 0, filler.Width, filler.Height), target, Color.White);
+                }
+            }
+
+            xpos += dim.TileWidth;
+        }
     }
 
     private static int GetCitySizeIndexForStyle(int cityStyleIndex, int citySize)
