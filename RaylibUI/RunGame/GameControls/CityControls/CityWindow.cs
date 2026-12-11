@@ -46,6 +46,13 @@ public class CityWindow : BaseDialog
     private readonly Color _citizensLabelColor;
     private readonly Color _citizensLabelShadow;
 
+    // rq06 item 1: the readable title style the city window's heading now uses.
+    // Near-black text with a light shadow reads against the grey stone the window
+    // is painted with; the pale grey the interface used to give it did not. These
+    // are the same near-black/light-shadow pair the dialogs draw their titles with.
+    private static readonly Color TitleColour = TextRendering.StrongBlack;
+    private static readonly Color TitleShadow = new(245, 240, 226, 255);
+
     /// <summary>
     /// Whether this window may only be looked at.
     /// <para>
@@ -71,6 +78,15 @@ public class CityWindow : BaseDialog
             $"{game.Date.GameYearString(game.TurnNumber)}, {Labels.For(LabelIndex.Population)} {city.GetPopulation()} " +
             $"({Labels.For(LabelIndex.Treasury)} {city.Owner.Money} {Labels.For(LabelIndex.Gold)})",
             fontSize: _active.Look.CityHeaderLabelFontSizeNormal);
+
+        // rq06 item 1: the classic header was the interface's pale grey embossed
+        // title on the grey stone of the window, which is all but invisible. The
+        // title now uses the readable style the dialogs and the main menu share --
+        // near-black text with a light shadow -- so it reads against the stone
+        // (contrast well over 4.5:1) instead of blending into it.
+        _headerLabel.ColorFront = TitleColour;
+        _headerLabel.ColorShadow = TitleShadow;
+        _headerLabel.ShadowOffset = new Vector2(1, 1);
 
         Controls.Add(_headerLabel);
 
@@ -217,13 +233,27 @@ public class CityWindow : BaseDialog
             GetBackdrop());
 
         _exitIcon.Location = new(11, 5);
-        _shrinkIcon.Location = new(11 + (_iconW + 2) * _scale, 5);
-        _expandIcon.Location = new(11 + (2 * _iconW + 2 * 2) * _scale, 5);
         _exitIcon.Scale = _scale;
         _shrinkIcon.Scale = _scale;
         _expandIcon.Scale = _scale;
         _shrinkIcon.Visible = _scale > _scaleMin;
         _expandIcon.Visible = _scale < _scaleMax;
+
+        // rq06 item 2: the scale buttons sat at fixed slots, so with the shrink
+        // button hidden at the designed size the expand button left an empty gap
+        // between itself and the close X. The visible buttons now line up one after
+        // another immediately to the right of the close X, each at the X's own size.
+        var buttonStep = (_iconW + 2) * _scale;
+        var buttonX = 11 + buttonStep;
+        if (_shrinkIcon.Visible)
+        {
+            _shrinkIcon.Location = new(buttonX, 5);
+            buttonX += buttonStep;
+        }
+        if (_expandIcon.Visible)
+        {
+            _expandIcon.Location = new(buttonX, 5);
+        }
         
         SetLocation(width, Width, height, Height);
         var headerOffset = 11 + (3 * _iconW + 3 * 2) * _scale;

@@ -60,11 +60,27 @@ namespace RaylibUI
             }
 
             Raylib.SetConfigFlags(flags);
-            Window.Init(1600, 900, "rhYciv");
+            // RHYCIV_WINDOW_SIZE=1920x1080 opens the window at a named size, so a
+            // review capture can be taken at the resolution it is judged at (rq06
+            // needs the city window captured at 1920x1080 or larger). The default
+            // stays the 1600x900 the game has always opened at.
+            var windowWidth = 1600;
+            var windowHeight = 900;
+            if (Environment.GetEnvironmentVariable("RHYCIV_WINDOW_SIZE") is { } sizeWanted &&
+                sizeWanted.Split('x') is { Length: 2 } sizeParts &&
+                int.TryParse(sizeParts[0], out var wantedWidth) &&
+                int.TryParse(sizeParts[1], out var wantedHeight) &&
+                wantedWidth > 0 && wantedHeight > 0)
+            {
+                windowWidth = wantedWidth;
+                windowHeight = wantedHeight;
+            }
+            Window.Init(windowWidth, windowHeight, "rhYciv");
             // The state the window actually got, not what was asked for: a crash
             // report is read on its own, and an unanswered driver question cannot
             // be settled from an intent.
-            SessionLog.Graphics($"multisampling={(wantMsaa ? "on (RHYCIV_MSAA)" : "off (default)")}");
+            SessionLog.Graphics($"multisampling={(wantMsaa ? "on (RHYCIV_MSAA)" : "off (default)")} " +
+                $"window={windowWidth}x{windowHeight}");
 
             DisplayScale.Update();
             var appIcon = Image.Load(AssetPaths.Resolve("FOSSart/rhyciv-app-icon.png"));
