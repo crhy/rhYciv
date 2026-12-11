@@ -21,6 +21,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Fixed
 
+- Game > Quit confirms whatever the ruleset names its OK button. The quit popup
+  offers Ok and Cancel and nothing else, but DialogClick compared the clicked text
+  with the literal Labels.Ok; a ruleset's labels.txt can rename Ok, so under a
+  custom labels.txt the click fell through, the popup closed and the game carried
+  on — Quit reading as doing nothing. It now treats anything that is not Cancel as
+  the confirmation (rhY's 0.2.4 rc2 feedback, 2026-12-10).
 - Game > Quit works again: the "Leave the Game" dialog offers "Quit to the main
   menu" and "Quit to the desktop" with the desktop preselected, so Ok leaves the
   game, and the empty picture box beside the text is gone. The choices had never
@@ -66,6 +72,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Art
 
+- The settler is drawn as a single pioneer at the size of its infantry neighbours
+  instead of a family procession spread across the canvas, which read as a wide
+  smear on the map and in the city and status windows. Its opaque-pixel box now
+  matches warriors and engineers within 10% on both axes (165x245 against
+  172x258 and 152x260), and a test pins that a Settlers unit resolves to the
+  settler cell, not a neighbour's (rhY's 0.2.4 rc2 feedback, 2026-12-10).
 - Every dialog and the city screen now sit on painted slate instead of a flat
   colour with a stripe every 26 px: `panel.jpg`, `city_land.jpg`, `city_river.jpg`
   and `city_ocean.jpg` are cut from the repo's own `stonetexture.png`, each held
@@ -120,6 +132,11 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Saving and loading
 
+- Load Game's file dialog is pinned to the Saves folder at every entry point — the
+  main menu's Load game and the in-game Game > Load. The directory the dialog is
+  handed is traced, printed by a headless hook (RHYCIV_MAINMENU_TEST), and pinned by
+  a test, so both entries open Saves and a regression cannot pass silently (rhY's
+  0.2.4 rc2 feedback, 2026-12-10).
 - The Save Game dialog asks before it replaces a save. A name already holding a
   game raised "Overwrite the Chronicle?" with Ok and Cancel: Ok writes, Cancel
   leaves the old save untouched and lets another name be chosen. Closes the
