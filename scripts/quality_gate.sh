@@ -81,4 +81,7 @@ echo "Running tests..."
 echo "Checking that every window and map redraw hands its textures back..."
 "$python_cmd" scripts/texture_leak_check.py
 
+echo "Checking that the leak check finds the built program on this platform..."
+"$python_cmd" scripts/test_texture_leak_check.py
+
 echo "Quality gate passed."

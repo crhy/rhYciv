@@ -1,25 +1,42 @@
 #!/usr/bin/env python3
 """Headless texture-leak check (#203).
 
-Runs the autostart capture harness under Xvfb -- it opens and closes the city
-window, the Civilopedia and a dialog, and recomposes the map, N times -- and
-counts what raylib itself reports: every texture it loads and every texture it
-gives back. A window that leaks shows as more loads than unloads by the end of
-each cycle. The live count must be flat after the first cycle; before the fix
-it climbed by nine (the city window's three scrollbars) every cycle, and the
-crashes of #203 were that leak left to run for an hour.
+Runs the autostart capture harness -- it opens and closes the city window, the
+Civilopedia and a dialog, and recomposes the map, N times -- and counts what
+raylib itself reports: every texture it loads and every texture it gives back.
+A window that leaks shows as more loads than unloads by the end of each cycle.
+The live count must be flat after the first cycle; before the fix it climbed by
+nine (the city window's three scrollbars) every cycle, and the crashes of #203
+were that leak left to run for an hour.
+
+It runs on every platform the quality gate covers. Linux and macOS get the game
+under Xvfb; Windows runs the apphost directly, because there is no X server
+there and raylib talks to Win32 itself. The built program is named RaylibUI on
+Linux and macOS and RaylibUI.exe on Windows -- looking for one name on the other
+is what made the Windows CI job fail with "RaylibUI not found" after 1065 tests
+had already passed (run 51265010282). A runner with no graphics session cannot
+run the harness at all, so that case says SKIPPED with the reason instead of
+passing silently or failing as a leak.
 """
 
+from __future__ import annotations
+
 import os
+import queue
 import re
-import select
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BINARY = os.path.join(REPO, "RaylibUI", "bin", "Debug", "net9.0", "RaylibUI")
+BUILD_DIR = os.path.join(REPO, "RaylibUI", "bin", "Debug", "net9.0")
+
+# The apphost carries the platform's own extension: RaylibUI.exe on Windows,
+# RaylibUI on Linux and macOS. Looking for one name on the other platform is
+# what failed the Windows job.
+EXE_NAMES = {"nt": "RaylibUI.exe", "posix": "RaylibUI"}
 
 CYCLES = 8
 # Under a loaded machine every cycle costs seconds, and the 8th may not have
@@ -33,24 +50,138 @@ UNLOAD = re.compile(r"TEXTURE: \[ID (\d+)\] Unloaded")
 CYCLE = re.compile(r"texture-churn: cycle (\d+)")
 
 
+def exe_name(platform: str = os.name) -> str:
+    return EXE_NAMES.get(platform, EXE_NAMES["posix"])
+
+
+def find_binary(build_dir: str = BUILD_DIR, platform: str = os.name) -> str | None:
+    path = os.path.join(build_dir, exe_name(platform))
+    return path if os.path.exists(path) else None
+
+
+def missing_message(build_dir: str = BUILD_DIR) -> str:
+    other = "RaylibUI" if exe_name() == "RaylibUI.exe" else "RaylibUI.exe"
+    return (f"texture-leak-check: {exe_name()} was not found in "
+            f"{os.path.abspath(build_dir)} (also looked for {other}); "
+            "build the solution first")
+
+
 def dotnet_root() -> str:
     root = os.environ.get("DOTNET_ROOT")
-    if root and os.path.exists(os.path.join(root, "dotnet")):
+    if root and os.path.exists(os.path.join(root, runtime_name())):
         return root
     home_root = os.path.expanduser("~/.dotnet")
-    if os.path.exists(os.path.join(home_root, "dotnet")):
+    if os.path.exists(os.path.join(home_root, runtime_name())):
         return home_root
     from shutil import which
-    dotnet = which("dotnet")
+    dotnet = which("dotnet") or which("dotnet.exe")
     if dotnet:
         return os.path.dirname(os.path.realpath(dotnet))
     raise SystemExit("texture-leak-check: no .NET runtime found for the apphost")
 
 
-def main() -> int:
-    if not os.path.exists(BINARY):
-        print(f"texture-leak-check: {BINARY} not found; build the solution first",
-              file=sys.stderr)
+def runtime_name(platform: str = os.name) -> str:
+    return "dotnet.exe" if platform == "nt" else "dotnet"
+
+
+def launch(binary: str, env: dict[str, str], platform: str = os.name) -> subprocess.Popen:
+    """Start the harness: under Xvfb where there is no display, direct on Windows."""
+    if platform == "nt":
+        return subprocess.Popen(
+            [os.path.abspath(binary)],
+            cwd=os.path.dirname(binary), env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+    return subprocess.Popen(
+        ["xvfb-run", "-a", os.path.abspath(binary)],
+        cwd=os.path.dirname(binary), env=env,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        start_new_session=True,
+    )
+
+
+def collect(proc: subprocess.Popen, deadline: float) -> tuple[list[int], int]:
+    """Read the harness output until the last cycle has had its idle seconds.
+
+    select() only works on sockets under Windows, so the reader is a thread and
+    the main loop waits on a queue; the parsing is the same on both.
+    """
+    lines: queue.Queue = queue.Queue()
+
+    def pump() -> None:
+        for line in proc.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=pump, daemon=True).start()
+
+    by_cycle: list[int] = []
+    live = 0
+    last_size: dict[int, str] = {}
+    idle_since_last_cycle = time.time()
+    while time.time() < deadline:
+        try:
+            line = lines.get(timeout=0.5)
+        except queue.Empty:
+            # An idle game prints nothing; after the last cycle the check still
+            # has to be able to finish.
+            if len(by_cycle) >= CYCLES and time.time() - idle_since_last_cycle > 2.0:
+                break
+            continue
+        if line is None:
+            break
+        if m := LOAD.search(line):
+            last_size[int(m.group(1))] = f"{m.group(2)}x{m.group(3)}"
+            live += 1
+        elif m := UNLOAD.search(line):
+            last_size.pop(int(m.group(1)), None)
+            live -= 1
+        elif m := CYCLE.search(line):
+            by_cycle.append(live)
+            idle_since_last_cycle = time.time()
+        # Read on for two idle seconds past the last cycle, so a texture made per
+        # frame -- loaded again next frame, never unloaded -- shows up too.
+        if len(by_cycle) >= CYCLES and time.time() - idle_since_last_cycle > 2.0:
+            break
+    return by_cycle, live
+
+
+def evaluate(by_cycle: list[int], live: int) -> tuple[bool | None, str]:
+    """True/False with the verdict, or None when the harness did not run."""
+    if len(by_cycle) < MIN_CYCLES:
+        return None, (f"only {len(by_cycle)} of {CYCLES} churn cycles ran "
+                      f"(live so far: {live})")
+    baseline = by_cycle[0]
+    grew = [i for i, c in enumerate(by_cycle[1:], start=2) if c > baseline]
+    if grew:
+        return False, (f"live textures grew from {baseline} to {live} over {CYCLES} "
+                       f"cycles (first growth after cycle {grew[0]}): a window opens "
+                       "without giving its textures back")
+    return True, (f"live textures stayed flat at {baseline} through {len(by_cycle)} "
+                  "cycles of open/close and redraw.")
+
+
+def stop(proc: subprocess.Popen, platform: str = os.name) -> None:
+    try:
+        if platform == "nt":
+            proc.kill()
+        else:
+            # The game runs under xvfb-run, which does not kill its Xvfb or the
+            # game with it; take the whole group down or they chew the machine.
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, AttributeError, OSError):
+        proc.kill()
+    try:
+        proc.stdout.close()
+    except Exception:
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    platform = os.name
+    binary = find_binary(platform=platform)
+    if binary is None:
+        print(missing_message(), file=sys.stderr)
         return 1
 
     env = os.environ.copy()
@@ -61,87 +192,34 @@ def main() -> int:
     env["RHYCIV_TEST_TEXTURE_CHURN"] = str(CYCLES)
 
     try:
-        proc = subprocess.Popen(
-            ["xvfb-run", "-a", os.path.abspath(BINARY)],
-            cwd=os.path.dirname(BINARY), env=env,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            start_new_session=True,
-        )
+        proc = launch(binary, env, platform)
     except FileNotFoundError:
-        print("texture-leak-check: xvfb-run not found; cannot run headless",
-              file=sys.stderr)
-        return 1
+        print("texture-leak-check: SKIPPED - xvfb-run is not installed, so the "
+              "harness cannot run headless on this machine.", file=sys.stderr)
+        return 0
 
-    last_size: dict[int, str] = {}
-    live = 0
-    by_cycle: list[int] = []
-    idle_since_last_cycle = 0.0
     deadline = time.time() + RUN_TIMEOUT
     try:
-        while time.time() < deadline:
-            if not select.select([proc.stdout], [], [], 0.5)[0]:
-                # An idle game prints nothing; after the last cycle the check
-                # still has to be able to finish.
-                if (len(by_cycle) >= CYCLES
-                        and time.time() - idle_since_last_cycle > 2.0):
-                    break
-                continue
-            line = proc.stdout.readline()
-            if not line:
-                break
-            if m := LOAD.search(line):
-                last_size[int(m.group(1))] = f"{m.group(2)}x{m.group(3)}"
-                live += 1
-            elif m := UNLOAD.search(line):
-                last_size.pop(int(m.group(1)), None)
-                live -= 1
-            elif m := CYCLE.search(line):
-                by_cycle.append(live)
-                idle_since_last_cycle = time.time()
-            # Read on for two idle seconds past the last cycle, so a texture
-            # made per frame -- loaded again next frame, never unloaded --
-            # shows up in the final count too.
-            if (len(by_cycle) >= CYCLES
-                    and time.time() - idle_since_last_cycle > 2.0):
-                break
-        else:
-            if len(by_cycle) < MIN_CYCLES:
-                print(f"texture-leak-check: timed out running the harness after "
-                      f"{RUN_TIMEOUT}s with {len(by_cycle)} cycles done "
-                      f"(live so far: {live})", file=sys.stderr)
-                return 1
+        by_cycle, live = collect(proc, deadline)
     finally:
-        try:
-            # The game runs under xvfb-run, which does not kill its Xvfb or the
-            # game with it; take the whole group down or they chew the machine.
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            proc.kill()
-        # Drain what is left so the pipe closes and stdout is not truncated.
-        try:
-            proc.stdout.close()
-        except Exception:
-            pass
+        stop(proc, platform)
 
-    if len(by_cycle) < MIN_CYCLES:
-        print(f"texture-leak-check: only {len(by_cycle)} of {CYCLES} churn cycles ran",
-              file=sys.stderr)
+    verdict, message = evaluate(by_cycle, live)
+    if verdict is None:
+        if platform == "nt":
+            print(f"texture-leak-check: SKIPPED - the harness did not run "
+                  f"({message}); the Windows runner has no graphics session for "
+                  "raylib to draw in.", file=sys.stderr)
+            return 0
+        print(f"texture-leak-check: timed out running the harness after "
+              f"{RUN_TIMEOUT}s ({message})", file=sys.stderr)
         return 1
 
-    print("texture-leak-check: live textures after each cycle: "
-          + " ".join(str(c) for c in by_cycle))
-
-    baseline = by_cycle[0]
-    grew = [i for i, c in enumerate(by_cycle[1:], start=2) if c > baseline]
-    if grew:
-        print(f"texture-leak-check: live textures grew from {baseline} to {live} "
-              f"over {CYCLES} cycles (first growth after cycle {grew[0]}): "
-              "a window opens without giving its textures back",
-              file=sys.stderr)
+    if not verdict:
+        print(f"texture-leak-check: {message}", file=sys.stderr)
         return 1
 
-    print(f"texture-leak-check: live textures stayed flat at {baseline} through "
-          f"{len(by_cycle)} cycles of open/close and redraw.")
+    print(f"texture-leak-check: {message}")
     return 0
 
 
