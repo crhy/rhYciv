@@ -194,9 +194,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         proc = launch(binary, env, platform)
     except FileNotFoundError:
-        print("texture-leak-check: SKIPPED - xvfb-run is not installed, so the "
-              "harness cannot run headless on this machine.", file=sys.stderr)
-        return 0
+        print("texture-leak-check: xvfb-run not found; cannot run headless",
+              file=sys.stderr)
+        return 1
 
     deadline = time.time() + RUN_TIMEOUT
     try:
