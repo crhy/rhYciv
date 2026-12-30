@@ -46,6 +46,40 @@ public class ReallyQuitPopupTests
         Assert.Equal(QuitChoice.Desktop, Quit.ChoiceFor(7));
     }
 
+    [Fact]
+    public void OkConfirmsEvenWhenTheRulesetNamesItAnotherWay()
+    {
+        // The dialog's buttons are the ruleset's own text, and a ruleset's
+        // labels.txt renames Labels.Ok. Comparing the clicked text with
+        // Labels.Ok exactly then lets a differently-named Ok fall through --
+        // the popup closes and the game carries on, which reads as Quit doing
+        // nothing (rhY's rc2 report). This dialog offers Ok and Cancel and
+        // nothing else, so anything that is not Cancel is Ok.
+        var ok = Labels.Ok;
+        var cancel = Labels.Cancel;
+        try
+        {
+            Labels.Ok = "OK";
+            Assert.True(Quit.Confirms("Ok"));
+            Assert.False(Quit.Confirms("Cancel"));
+
+            Labels.Ok = "Okay";
+            Labels.Cancel = "Abort";
+            Assert.True(Quit.Confirms("Ok"));
+            Assert.False(Quit.Confirms("Cancel"));
+            Assert.False(Quit.Confirms("Abort"));
+        }
+        finally
+        {
+            Labels.Ok = ok;
+            Labels.Cancel = cancel;
+        }
+
+        // The bundled text: Ok confirms, Cancel does not.
+        Assert.True(Quit.Confirms("Ok"));
+        Assert.False(Quit.Confirms("Cancel"));
+    }
+
     internal static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

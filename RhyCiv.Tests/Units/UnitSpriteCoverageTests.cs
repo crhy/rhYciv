@@ -77,18 +77,58 @@ public class UnitSpriteCoverageTests
     }
 
     [Fact]
-    public void SettlerArtFillsItsCanvasLikeTheOtherUnits()
+    public void SettlerArtMatchesNeighbourFraming()
     {
-        // The settler family used to sit at composition scale in the middle of
-        // the 300x300 canvas (216x147 of content), and every consumer that fits
-        // the whole canvas drew it at little more than half the height of the
-        // taller units - the rc1 screenshot's "tiny icon". The generator now
-        // reframes it to nearly fill the canvas width with the feet near the
-        // bottom, the way warriors, chariot and horsemen are framed.
-        var settlers = Path.Combine(FindRepositoryRoot(), "RaylibUI", "FOSSart", "Units", "settlers.png");
-        Assert.True(File.Exists(settlers), $"missing settler art: {settlers}");
+        // rhY's rc2 feedback: "still have the weird wrong settlers unit". The rq03
+        // family procession was scaled to nearly fill the 300px canvas the way the
+        // chariot does, but every consumer fits the whole canvas into the 64x48 unit
+        // box, so it drew as a low wide smear with each figure a third of the
+        // neighbours' size. The sheet's infantry frame a single figure: measured at
+        // the 24-alpha edge, warriors run 172x258 and engineers 152x260. The settler
+        // must sit within 10% of both on each axis, or it reads as a different kind
+        // of sprite on the map.
+        var repository = FindRepositoryRoot();
+        var settlers = BoundingBox(Path.Combine(repository, "RaylibUI", "FOSSart", "Units", "settlers.png"));
+        var warriors = BoundingBox(Path.Combine(repository, "RaylibUI", "FOSSart", "Units", "warriors.png"));
+        var engineers = BoundingBox(Path.Combine(repository, "RaylibUI", "FOSSart", "Units", "engineers.png"));
 
-        var art = Images.LoadImageFromFile(settlers).Image;
+        Within10Percent("width", settlers.Width, warriors.Width, engineers.Width);
+        Within10Percent("height", settlers.Height, warriors.Height, engineers.Height);
+    }
+
+    [Fact]
+    public void SettlersResolveToTheSettlerCell()
+    {
+        // The map draws UnitImages.Units[(int)unit.Type].MapImage, which UnitLoader
+        // fills from ClassicInterface.GetFossArtUnitImage(type) - the alias table,
+        // not a cell index. A Settlers unit must resolve to settlers.png and never
+        // to a neighbour's file, which is how "the wrong settler" could survive a
+        // rename: drive the real resolver and pin the file it lands on.
+        var namesMethod = typeof(ClassicInterface).GetMethod("GetFossArtUnitNames",
+            BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("ClassicInterface.GetFossArtUnitNames not found");
+        var normalizeMethod = typeof(ClassicInterface).GetMethod("NormalizeFossArtName",
+            BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("ClassicInterface.NormalizeFossArtName not found");
+
+        var candidates = ((IEnumerable<string>)namesMethod.Invoke(null, [(int)UnitType.Settlers])!).ToList();
+        Assert.NotEmpty(candidates);
+
+        var unitsDirectory = Path.Combine(FindRepositoryRoot(), "RaylibUI", "FOSSart", "Units");
+        var resolved = candidates
+            .Select(name => Path.Combine(unitsDirectory, normalizeMethod.Invoke(null, [name]) + ".png"))
+            .FirstOrDefault(File.Exists);
+
+        Assert.NotNull(resolved);
+        Assert.Equal("settlers.png", Path.GetFileName(resolved));
+        Assert.False(Path.GetFileName(resolved).Contains("warrior"), "settlers resolves to a neighbour's art");
+        Assert.False(Path.GetFileName(resolved).Contains("engineer"), "settlers resolves to a neighbour's art");
+    }
+
+    private static (int Width, int Height) BoundingBox(string path)
+    {
+        Assert.True(File.Exists(path), $"missing unit art: {path}");
+        var art = Images.LoadImageFromFile(path).Image;
         var colours = art.LoadColors();
         var minX = art.Width;
         var maxX = -1;
@@ -109,10 +149,18 @@ public class UnitSpriteCoverageTests
         }
 
         Image.UnloadColors(colours);
-        var width = maxX - minX + 1;
-        var height = maxY - minY + 1;
-        Assert.True(width >= 250, $"settler art is still narrow: {width}px of content (was 216 before the reframe)");
-        Assert.True(height >= 170, $"settler art is still short: {height}px of content (was 147 before the reframe)");
+        Assert.True(maxX >= minX && maxY >= minY, $"no opaque pixels in {path}");
+        return (maxX - minX + 1, maxY - minY + 1);
+    }
+
+    private static void Within10Percent(string axis, int value, params int[] neighbours)
+    {
+        foreach (var neighbour in neighbours)
+        {
+            var diff = Math.Abs(value - neighbour) / (double)neighbour;
+            Assert.True(diff <= 0.10,
+                $"settler {axis} {value}px differs from a neighbour's {neighbour}px by {diff:P1} (limit 10%)");
+        }
     }
 
     [Fact]

@@ -33,6 +33,43 @@ public class MainMenu : BaseScreen
 
         _currentAction = main.ActiveInterface.GetInitialAction();
         ProcessAction(_currentAction);
+        StartMainMenuTest();
+    }
+
+    // RHYCIV_MAINMENU_TEST=NAME (or a zero-based index) chooses that main-menu
+    // option and presses its first button a couple of seconds after start, so the
+    // screen an option leads to can be reached headlessly - the Load Game file
+    // dialog included. It prints the action the option produced and, for a file
+    // dialog, the directory the dialog was handed and whether that directory
+    // exists, which is what decides the fallback below.
+    private void StartMainMenuTest()
+    {
+        var wanted = Environment.GetEnvironmentVariable("RHYCIV_MAINMENU_TEST");
+        if (string.IsNullOrWhiteSpace(wanted))
+        {
+            return;
+        }
+
+        MainWindow.Schedule("mainmenu-test", TimeSpan.FromSeconds(2), () =>
+        {
+            var options = new[] { "New game", "Load map", "Custom world", "Load scenario", "Load game", "Quick start" };
+            var index = int.TryParse(wanted, out var pos) ? pos : Array.IndexOf(options, wanted);
+            if (index < 0 || index >= options.Length)
+            {
+                Console.WriteLine($"mainmenu-test: no option '{wanted}'");
+                return;
+            }
+
+            var action = MainWindow.ActiveInterface.ProcessDialog(_currentAction.Name,
+                new Model.Controls.DialogResult(Labels.Ok, index));
+            Console.WriteLine($"mainmenu-test: '{wanted}' -> {action.GetType().Name}");
+            if (action is Model.InterfaceActions.FileAction fileAction)
+            {
+                Console.WriteLine($"mainmenu-test: InitialDirectory='{fileAction.FileInfo.InitialDirectory}' " +
+                                  $"exists={Directory.Exists(fileAction.FileInfo.InitialDirectory)}");
+            }
+            ProcessAction(action);
+        });
     }
 
     private void ProcessAction(IInterfaceAction action)
