@@ -70,8 +70,10 @@ namespace RhyCiv.Engine.IO
             const string builtInPath = "<rhYciv built-in labels>";
             lock (Lock)
             {
-                if (_currentPath == builtInPath) return;
-
+                // No early return on the built-in path: tests (and anything else) set
+                // Labels.Items directly to a sparse array, and an early return would
+                // leave that array in place while the path claims the built-in labels
+                // are loaded. Refilling is a small array build, so always do it.
                 var indexes = Enum.GetValues<LabelIndex>();
                 var maximum = indexes.Max(index => (int)index);
                 var labels = Enumerable.Range(0, maximum + 1)
