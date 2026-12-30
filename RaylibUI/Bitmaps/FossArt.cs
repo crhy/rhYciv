@@ -25,7 +25,17 @@ public static class FossArt
     /// missing file is remembered, so a build without the art does not stat it
     /// once per frame.
     /// </summary>
-    public static Texture2D? GetTexture(string relativePath)
+    public static Texture2D? GetTexture(string relativePath) =>
+        GetSource(relativePath) is { } source ? TextureCache.GetImage(source) : null;
+
+    /// <summary>
+    /// The source for a file under FOSSart, or null when it is not on disk. The
+    /// same search as <see cref="GetTexture"/>, stopped one step earlier: a control
+    /// that draws through an image source takes this, and one that needs a texture
+    /// takes the texture. A missing file is remembered either way, so a build
+    /// without the art does not stat it once per frame.
+    /// </summary>
+    public static IImageSource? GetSource(string relativePath)
     {
         if (!Sources.TryGetValue(relativePath, out var source))
         {
@@ -45,7 +55,7 @@ public static class FossArt
             Sources[relativePath] = source;
         }
 
-        return source == null ? null : TextureCache.GetImage(source);
+        return source;
     }
 
     private static string? Find(string relativePath)

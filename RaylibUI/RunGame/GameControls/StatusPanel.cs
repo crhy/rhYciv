@@ -66,10 +66,10 @@ public class StatusPanel : BaseControl
         yearLabel.Width = (int)(infoWidth * 0.55f);
         yearLabel.Height = yearLabel.GetPreferredHeight();
 
-        var goldLabel = new StatusLabel(_gameScreen, $"{_game.GetPlayerCiv.Money} {Labels.For(LabelIndex.Gold)}  {_game.GetPlayerCiv.TaxRate / 10}.{_game.GetPlayerCiv.LuxRate / 10}.{_game.GetPlayerCiv.ScienceRate / 10}", fontSize: statusFontSize);
+        var goldLabel = new StatusLabel(_gameScreen, $"{_game.GetPlayerCiv.Money} {Labels.For(LabelIndex.Gold)}  T{_game.GetPlayerCiv.TaxRate}% L{_game.GetPlayerCiv.LuxRate}% S{_game.GetPlayerCiv.ScienceRate}%", fontSize: statusFontSize);
         goldLabel.Padding = new (0, statusPaddingTop, 0, 0);
         goldLabel.Location = new(_infoPanelRect.X + infoInset, _infoPanelRect.Y + yOffset + 2 * labelHeight);
-        goldLabel.Width = (int)(infoWidth * 0.58f);
+        goldLabel.Width = (int)(infoWidth * 0.72f);
         goldLabel.Height = goldLabel.GetPreferredHeight();
 
         var turnsLabel = new StatusLabel(_gameScreen, $"{Labels.For(LabelIndex.Turn)} {_game.TurnNumber}", HorizontalAlignment.Right, fontSize: statusFontSize);

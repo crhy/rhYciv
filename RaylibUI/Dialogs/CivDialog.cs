@@ -27,6 +27,12 @@ public class CivDialog : DynamicSizingDialog
     private readonly ImageBox _imageBox;
     private bool _closed;
 
+    // rq07: a picture beside text centres the text against it in Resize, once the
+    // picture has been scaled to fit; a text-only popup has no picture to centre
+    // against, so its first line gets a fixed top clearance instead.
+    private readonly bool _centreTextBesidePicture;
+    private const int MessageTopPadding = 16;
+
     /// <summary>
     /// A plain message / choice popup: it carries body text and, at most, radio
     /// options, with no text entry, list, or picture. These are the classic
@@ -313,6 +319,25 @@ public class CivDialog : DynamicSizingDialog
             }
         }
 
+        // rq07: a picture beside text (not a portrait) centres the text against the
+        // picture in Resize, once the picture has been scaled to fit the dialog.
+        _centreTextBesidePicture = _imageBox != null && !portrait
+                                   && _listbox == null && _textBoxes == null && _optionsPanel == null;
+
+        // rq07: a text-only popup put its first line right under the title bar; give
+        // it top clearance so the two do not touch.
+        if (_imageBox == null && dialog.Text?.Count > 0)
+        {
+            var firstText = innerLayout.Cells
+                .Where(c => c.Column == 1 && c.Control is not null)
+                .MinBy(c => c.Row);
+            if (firstText is not null && firstText.Padding.Top < MessageTopPadding)
+            {
+                firstText.Padding = new Padding(top: MessageTopPadding, left: firstText.Padding.Left,
+                    bottom: firstText.Padding.Bottom, right: firstText.Padding.Right);
+            }
+        }
+
         _innerPanel = new TableLayoutPanel(this)
         {
             Location = new Vector2(LayoutPadding.Left, LayoutPadding.Top),
@@ -351,6 +376,46 @@ public class CivDialog : DynamicSizingDialog
         {
             Focused = _listbox;
         }
+    }
+
+    // rq07: centre the text block beside a picture (a founded city's art, an advisor
+    // without a portrait). The picture is scaled to fit in base.Resize, so the centre
+    // can only be worked out afterwards; the text height sums control heights only, so
+    // re-running this on a later Resize settles instead of drifting.
+    public override void Resize(int width, int height)
+    {
+        base.Resize(width, height);
+
+        if (!_centreTextBesidePicture || _imageBox is null)
+        {
+            return;
+        }
+
+        var textCells = _innerPanel.TableLayout.Cells
+            .Where(c => c.Column == 1 && c.Control is not null)
+            .ToList();
+        if (textCells.Count == 0)
+        {
+            return;
+        }
+
+        var textHeight = textCells.Sum(c => c.Control!.Height);
+        var spare = _imageBox.GetPreferredHeight() - textHeight;
+        if (spare <= 0)
+        {
+            return;
+        }
+
+        var first = textCells.MinBy(c => c.Row)!;
+        var push = spare / 2;
+        if (first.Padding.Top == push)
+        {
+            return;
+        }
+
+        first.Padding = new Padding(top: push, left: first.Padding.Left,
+            bottom: first.Padding.Bottom, right: first.Padding.Right);
+        _innerPanel.OnResize();
     }
 
     public override void OnKeyPress(KeyboardKey key)

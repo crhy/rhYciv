@@ -168,8 +168,23 @@ public static class TextRendering
         return Math.Max(1, (int)MathF.Round(fontSize));
     }
 
-    private static Vector2 PixelAlign(Vector2 position)
+    /// <summary>
+    /// Snaps a logical position to the pixel it lands on at the current display
+    /// scale, so glyphs never straddle a pixel boundary and get resampled to a
+    /// blur. At a scale of 1 this is the old round-to-pixel.
+    /// </summary>
+    public static Vector2 PixelAlign(Vector2 position) => PixelAlign(position, DisplayScale.Factor);
+
+    /// <summary>
+    /// Snaps a logical position to the device pixel it lands on once the camera
+    /// zooms by <paramref name="factor"/>: the rounded logical position times the
+    /// factor is a whole number of device pixels.
+    /// </summary>
+    public static Vector2 PixelAlign(Vector2 position, float factor)
     {
-        return new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
+        factor = Math.Max(1f, factor);
+        return new Vector2(
+            MathF.Round(position.X * factor) / factor,
+            MathF.Round(position.Y * factor) / factor);
     }
 }

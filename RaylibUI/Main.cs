@@ -132,6 +132,24 @@ namespace RaylibUI
         private double _frameTimeSinceReport;
         private double _worstFrameSinceReport;
 
+        /// <summary>
+        /// Refreshes the display scale, and re-bakes the font atlases when the scale
+        /// stepped: the chrome is drawn at a different size then, and an atlas baked
+        /// for the old scale is stretched over more texels than it has. The old fonts
+        /// are left loaded -- controls capture their font when they are built, so
+        /// unloading here would leave them holding a dead texture. They keep the
+        /// stale atlas until they are rebuilt; a launch at 4K bakes at the right
+        /// scale before any control exists.
+        /// </summary>
+        private void UpdateDisplayScale()
+        {
+            DisplayScale.Update();
+            if (DisplayScale.Changed)
+            {
+                Helpers.LoadFonts();
+            }
+        }
+
         public void RunLoop()
         {
             var counter = pulseTime;
@@ -139,14 +157,14 @@ namespace RaylibUI
 
             while (!Window.ShouldClose() && !_shouldClose)
             {
-                DisplayScale.Update();
+                UpdateDisplayScale();
                 var frameTime = Time.GetFrameTime();
                 ReportFrameTime(frameTime);
 
                 if (Input.IsKeyPressed(KeyboardKey.F11))
                 {
                     Window.ToggleBorderless();
-                    DisplayScale.Update();
+                    UpdateDisplayScale();
                 }
 
                 for (int i = 0; i < _events.Count; i++)

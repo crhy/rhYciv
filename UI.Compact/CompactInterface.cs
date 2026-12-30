@@ -54,7 +54,7 @@ public class CompactInterface(IMain main) : ClassicInterface(main)
         CityHeaderLabelFontSizeLarge = 28,
         CityHeaderLabelFontSizeSmall = 16,
         HeaderLabelShadow = true,
-        HeaderLabelColour = new Color(135, 135, 135, 255),
+        HeaderLabelColour = Color.Black,
         LabelFont = Fonts.Arial,
         LabelFontSize = 18,
         LabelColour = Color.Black,
