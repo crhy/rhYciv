@@ -114,6 +114,7 @@ namespace RhyCiv.Engine
         /// absent key means the overlay stays on.
         /// </summary>
         private const string MapOverlayNotificationsDisabledKey = "MapOverlayNotificationsDisabled";
+        private const string NearbyUnitsFirstDisabledKey = "NearbyUnitsFirstDisabled";
 
         // Game settings from App.config
         public static string GameDataPath { get; private set; } = string.Empty;
@@ -155,7 +156,7 @@ namespace RhyCiv.Engine
         public static bool BoughtUnitsMoveAtOnce { get; private set; }
 
         /// <inheritdoc cref="GlobalWarmingEnabled"/>
-        public static bool NearbyUnitsFirstEnabled { get; private set; }
+        public static bool NearbyUnitsFirstEnabled { get; private set; } = true;
 
         /// <summary>
         /// Whether simple informational events are shown as a non-blocking overlay on
@@ -196,9 +197,9 @@ namespace RhyCiv.Engine
         /// sessions: somebody who has turned the cheat menu on is not asked again
         /// next time they start the game.
         /// </summary>
-        /// <param name="nearbyUnitsFirst">Defaults to off, as every one of these does.</param>
+        /// <param name="nearbyUnitsFirst">Defaults to on: units in the same area are offered one after another before the selector moves on.</param>
         public static void SetAdvancedSettings(bool globalWarming, bool cheatMenu, bool editorMenu,
-            bool boughtUnitsMoveAtOnce = false, bool nearbyUnitsFirst = false,
+            bool boughtUnitsMoveAtOnce = false, bool nearbyUnitsFirst = true,
             bool mapOverlayNotifications = true)
         {
             if (GlobalWarmingEnabled == globalWarming && CheatMenuEnabled == cheatMenu &&
@@ -340,7 +341,8 @@ namespace RhyCiv.Engine
             CheatMenuEnabled = ReadFlag(root, nameof(CheatMenuEnabled));
             EditorMenuEnabled = ReadFlag(root, nameof(EditorMenuEnabled));
             BoughtUnitsMoveAtOnce = ReadFlag(root, nameof(BoughtUnitsMoveAtOnce));
-            NearbyUnitsFirstEnabled = ReadFlag(root, nameof(NearbyUnitsFirstEnabled));
+            // Absent means the rule is still on; only an explicit true disables it.
+            NearbyUnitsFirstEnabled = !ReadFlag(root, NearbyUnitsFirstDisabledKey);
             // Absent means the overlay is still on; only an explicit true disables it.
             MapOverlayNotificationsEnabled = !ReadFlag(root, MapOverlayNotificationsDisabledKey);
             InterfaceFont = ReadInterfaceFont(root);
@@ -522,7 +524,9 @@ namespace RhyCiv.Engine
             writer.WriteBoolean(nameof(CheatMenuEnabled), CheatMenuEnabled);
             writer.WriteBoolean(nameof(EditorMenuEnabled), EditorMenuEnabled);
             writer.WriteBoolean(nameof(BoughtUnitsMoveAtOnce), BoughtUnitsMoveAtOnce);
-            writer.WriteBoolean(nameof(NearbyUnitsFirstEnabled), NearbyUnitsFirstEnabled);
+            // Stored as a disable flag so the rule's default-on state stays implicit
+            // in the file: nothing is written until a player turns it off.
+            writer.WriteBoolean(NearbyUnitsFirstDisabledKey, !NearbyUnitsFirstEnabled);
             // Stored as a disable flag so the overlay's default-on state stays implicit
             // in the file: nothing is written until a player turns it off.
             writer.WriteBoolean(MapOverlayNotificationsDisabledKey, !MapOverlayNotificationsEnabled);

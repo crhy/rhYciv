@@ -24,9 +24,8 @@ namespace RhyCiv.Tests.UnitActions;
 /// </para>
 /// <para>
 /// The order Civ II asks about units in is not wrong, just not what the reporter
-/// wants, so this sits behind an Advanced Settings checkbox that is off unless
-/// the player ticks it. The old order has to survive the box being left alone,
-/// which is what the last of these checks.
+/// wants, so this sits behind an Advanced Settings checkbox that is on by default.
+/// The player can turn it off to get the old order back.
 /// </para>
 /// </summary>
 public class NearbyUnitSelectionTests : IDisposable
@@ -46,7 +45,7 @@ public class NearbyUnitSelectionTests : IDisposable
     public void Dispose()
     {
         Settings.SetAdvancedSettings(globalWarming: false, cheatMenu: false, editorMenu: false,
-            nearbyUnitsFirst: false);
+            nearbyUnitsFirst: true);
         Settings.DataFolder = () => Path.Combine(Path.GetTempPath(), "rhyciv-tests-unset");
         if (Directory.Exists(_folder))
         {
@@ -63,6 +62,18 @@ public class NearbyUnitSelectionTests : IDisposable
 
         // The far unit stands first in the civilisation's list, which is what
         // used to decide. The near one is three rings out, which now does.
+        Assert.Same(area.NearWorking, area.Player.LastActivated);
+    }
+
+    [Fact]
+    public void TheDefaultBehaviorWalksRingByRing()
+    {
+        // Do not call SetAdvancedSettings: rely on the default, which is now on.
+        var area = AreaWithDefault();
+
+        area.Game.ChooseNextUnit();
+
+        // The near unit is chosen by default, not the far one first in the list.
         Assert.Same(area.NearWorking, area.Player.LastActivated);
     }
 
@@ -104,30 +115,30 @@ public class NearbyUnitSelectionTests : IDisposable
     }
 
     [Fact]
-    public void TheRuleIsOffUntilThePlayerAsksForIt()
+    public void TheRuleIsOnByDefault()
     {
-        Assert.False(Settings.NearbyUnitsFirstEnabled);
+        Assert.True(Settings.NearbyUnitsFirstEnabled);
     }
 
     [Fact]
     public void TheChoiceIsWrittenOutAndReadBack()
     {
         Settings.SetAdvancedSettings(globalWarming: false, cheatMenu: false, editorMenu: false,
-            nearbyUnitsFirst: true);
+            nearbyUnitsFirst: false);
 
         var settingsFile = Path.Combine(_folder, "appsettings.json");
         var written = File.ReadAllText(settingsFile);
-        Assert.Contains("\"NearbyUnitsFirstEnabled\":true", written);
+        Assert.Contains("\"NearbyUnitsFirstDisabled\":true", written);
 
-        // A session that has not read the file yet starts with the rule off.
+        // A session that has not read the file yet starts with the rule on.
         Settings.SetAdvancedSettings(globalWarming: false, cheatMenu: false, editorMenu: false,
-            nearbyUnitsFirst: false);
-        Assert.False(Settings.NearbyUnitsFirstEnabled);
+            nearbyUnitsFirst: true);
+        Assert.True(Settings.NearbyUnitsFirstEnabled);
 
-        // Reading back what the player left behind turns it on again.
+        // Reading back what the player left behind turns it off.
         File.WriteAllText(settingsFile, written);
         Reload(settingsFile);
-        Assert.True(Settings.NearbyUnitsFirstEnabled);
+        Assert.False(Settings.NearbyUnitsFirstEnabled);
     }
 
     /// <summary>
@@ -183,6 +194,59 @@ public class NearbyUnitSelectionTests : IDisposable
 
         // First in the list, and last in the area: the answer the old selector
         // gives, and the one the new one must not.
+        civ.Units.Remove(far);
+        civ.Units.Insert(0, far);
+
+        PlaceAwaiting(far, farSide);
+        PlaceAwaiting(nearWorking, near[0]);
+        PlaceAwaiting(nearNeighbour, near[1]);
+
+        return new TestArea(game, civ, player, far, nearWorking, nearNeighbour);
+    }
+
+    /// <summary>
+    /// A game with the same setup as Area, but relying on the default setting
+    /// (which is now on) rather than explicitly turning it on.
+    /// </summary>
+    private static TestArea AreaWithDefault()
+    {
+        Settings.SetAdvancedSettings(globalWarming: false, cheatMenu: false, editorMenu: false);
+
+        var (game, _, _) = CleanRoomGameFactory.CreateGame();
+        var civ = game.GetPlayerCiv;
+        var player = new RecordingPlayer(civ);
+        game.ConnectPlayer(player);
+
+        foreach (var unit in civ.Units)
+        {
+            unit.MovePointsLost = unit.MaxMovePoints;
+        }
+
+        var map = game.Maps[0];
+        var working = game.ActiveTile;
+        var rings = RingsFrom(working);
+        var open = OpenGround(map, working);
+
+        var near = SquaresAtRing(open, rings, 3);
+        if (near.Count < 2)
+        {
+            near = SquaresAtRing(open, rings, 2);
+        }
+        Assert.True(near.Count >= 2, "the map has no pair of open squares near the working square");
+
+        Assert.True(open.Count > 0, "the map has no open ground to stand a unit on");
+        var farSide = open.MaxBy(tile => rings[tile])!;
+
+        Assert.DoesNotContain(near[0], working.Neighbours());
+        Assert.DoesNotContain(near[1], working.Neighbours());
+        Assert.NotSame(near[0], near[1]);
+        Assert.NotSame(near[0], farSide);
+
+        var type = civ.Units.First(unit => unit.MaxMovePoints > 0).TypeDefinition;
+        var far = AddUnit(civ, type);
+        var nearWorking = AddUnit(civ, type);
+        var nearNeighbour = AddUnit(civ, type);
+
         civ.Units.Remove(far);
         civ.Units.Insert(0, far);
 
