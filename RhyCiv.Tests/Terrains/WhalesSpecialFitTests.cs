@@ -128,6 +128,55 @@ public class WhalesSpecialFitTests
             $"scale {scale} is not the largest fit: at {scale * 1.05f} every whale pixel still lies inside the diamond");
     }
 
+    [Fact]
+    public void TheWhaleSitsHighEnoughThatTheLowerHalfLandDoesNotCoverIt()
+    {
+        // #177 "whale behind land": the map compositor draws tiles row by row, so a
+        // neighbouring land tile to the south-east or south-west is drawn after the
+        // ocean square and paints over its lower half. A special centred in the tile
+        // (lift 0) had its lower half drawn behind that land. FitInsideDiamond must
+        // sit the whale high enough that its lowest visible pixel is above the tile's
+        // vertical centre, so the lower-half land never covers it.
+        var artPath = Path.Combine(FindRepositoryRoot(), "RaylibUI", "FOSSart", "Terrain", "Specials", "ocean_2.png");
+        Assert.True(File.Exists(artPath), $"missing ocean whale special: {artPath}");
+
+        var terrain = new TerrainSet(64, 32, TerrainLoader.DefaultTerrainRenderScale);
+        var targetWidth = terrain.TileWidth * terrain.RenderScale;
+        var targetHeight = terrain.TileHeight * terrain.RenderScale;
+
+        var art = Images.LoadImageFromFile(artPath).Image;
+        Assert.True(art.Width > 1 && art.Height > 1, "ocean_2.png loaded empty");
+        var largest = MathF.Min(targetWidth * 0.56f / art.Width, targetHeight * 0.72f / art.Height);
+
+        var fitInsideDiamond = typeof(TerrainLoader).GetMethod(
+            "FitInsideDiamond", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("TerrainLoader.FitInsideDiamond not found");
+        var (scale, lift) = (ValueTuple<float, float>)fitInsideDiamond.Invoke(null,
+            [art, targetWidth, targetHeight, largest])!;
+        Assert.True(scale > 0f, "FitInsideDiamond returned no scale");
+
+        var colours = art.LoadColors();
+        var lowest = float.MinValue;
+        for (var y = 0; y < art.Height; y++)
+        {
+            for (var x = 0; x < art.Width; x++)
+            {
+                if (colours[y * art.Width + x].A > 24)
+                {
+                    var py = (targetHeight - art.Height * scale) / 2f - targetHeight * lift
+                             + (y + 0.5f) * scale;
+                    lowest = MathF.Max(lowest, py);
+                }
+            }
+        }
+
+        Image.UnloadColors(colours);
+        Assert.True(lowest <= targetHeight / 2f,
+            $"the whale's lowest pixel sits at y={lowest:F1}, below the tile centre " +
+            $"({targetHeight / 2f:F1}); the south-east/south-west land drawn over the " +
+            $"ocean square's lower half covers it (#177)");
+    }
+
     /// <summary>
     /// |dx| + |dy|, normalised to the tile diamond, of an art pixel centre
     /// placed the way ComposeSpecialTile places the cutout: centred at

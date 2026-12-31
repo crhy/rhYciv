@@ -1101,7 +1101,7 @@ namespace RhyCiv.UI.Classic.ImageLoader
         /// How far above centre a special-resource cutout sits, as a fraction of
         /// the tile's height.
         /// </summary>
-        private const float SpecialLift = 0.20f;
+        private const float SpecialLift = 0.25f;
 
         /// <summary>
         /// The scale (at most <paramref name="largest"/>) and lift at which every
@@ -1176,9 +1176,19 @@ namespace RhyCiv.UI.Classic.ImageLoader
                     }
                 }
 
-                // Prefer the higher position unless a lower one lets the art be
-                // noticeably bigger.
-                if (low > best.Scale * 1.08f)
+                // Sit the cutout as high in the diamond as it fits at a workable
+                // size. The tile's lower half is where a neighbouring land tile is
+                // drawn over the ocean square, so a special centred in the tile had
+                // its lower half drawn behind that land (#177). A lower position is
+                // kept only when the higher one would shrink the art to under half
+                // what fits.
+                if (low >= largest * 0.5f)
+                {
+                    best = (low, lift);
+                    break;
+                }
+
+                if (low > best.Scale)
                 {
                     best = (low, lift);
                 }
