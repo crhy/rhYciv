@@ -31,7 +31,7 @@ looked at.
 | Trade route: standing bonus | pinned by tests, one gap | formula from two sources + Cardiff; the figure is fixed by `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs`; the +1/+2 asymmetry is still open |
 | Trade route: delivery payment | **unverified** | still Civ I's formula |
 | Corruption | **wrong** | Kells 2 vs 0, Carmarthen 4 vs 1; distance term suspect |
-| Waste | **unverified** | never compared |
+| Waste | **unverified** | never compared against Civ II; this game's own figure is pinned at the tradesave position and at the distance clamp by `RhyCiv.Tests/Cities/Civ2WasteMeasureTests.cs` |
 | Happiness split and disorder | verified | Kells' Happiness Analysis, after the wonder fix |
 | Martial law, luxuries, difficulty in happiness | **unverified** | only one city, one configuration |
 | Wonders held by cities (import) | verified | Cardiff's Great Library, Kells' Michelangelo's |
@@ -645,7 +645,17 @@ revolt for 776 gold".
   Happiness Analysis panel — but that is one city, under one government, with one
   Temple and one Cathedral-equivalent wonder. Martial law, luxuries and the
   difficulty level all feed this and none of them has been varied.
-- **Waste**, the shields counterpart of corruption, has never been compared.
+- **Waste**, the shields counterpart of corruption, has never been compared
+  against Civ II. What this game produces at the one measured position is now
+  pinned (`RhyCiv.Tests/Cities/Civ2WasteMeasureTests.cs`), so the comparison needs
+  one Civ II city screen and nothing else: Kells, four columns and six rows from
+  the capital (distance 5), shows **1 waste and 6 production under Despotism**,
+  **0 and 7 under Monarchy**, **0 and 7 under Republic**; Carmarthen at the same
+  distance shows **0 and 6** under both Despotism and Monarchy; and a city far
+  enough to reach the `Math.Min(16, distance)` clamp shows **3 under Despotism**
+  and **1 under Monarchy**. Civ II shows waste next to production on the city
+  screen, so one screenshot of a distant city under Despotism or Monarchy settles
+  it. Until then the figures are this game's own, not verified.
 - **Democracy**, and Republic's Senate, which is not implemented at all.
 - **The tax, luxury and science split** matches on the two positions checked, but
   the figures Civ II displays sum to more than the city's trade, which is not yet
