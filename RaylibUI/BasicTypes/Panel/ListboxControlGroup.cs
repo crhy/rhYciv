@@ -1,6 +1,7 @@
 ﻿using Model;
 using Model.Controls;
 using Raylib_CSharp.Colors;
+using Raylib_CSharp.Interact;
 using Raylib_CSharp.Rendering;
 using RaylibUI.BasicTypes.Controls;
 using RaylibUI.RunGame.GameControls;
@@ -15,6 +16,13 @@ public class ListboxControlGroup : ControlGroup
 {
     public Action<ListboxControlGroup, bool> Selected { get; set; } = (_, _) => { };
     private readonly List<ListboxGroupElement> _elements;
+    private readonly bool _isHeader;
+
+    /// <summary>
+    /// Raised with the clicked column's index when this row is a header row and
+    /// one of its cells is clicked.
+    /// </summary>
+    public event Action<int>? HeaderCellClicked;
 
     /// <summary>
     /// The row's labels paired with the element each came from, so a colour a row
@@ -36,6 +44,7 @@ public class ListboxControlGroup : ControlGroup
         _active = controller.MainWindow.ActiveInterface!;
         var group = def.Groups[index];
         _elements = group.Elements;
+        _isHeader = group.IsHeader;
         _looks = def.Looks;
 
         if (group.Height != null)
@@ -134,6 +143,33 @@ public class ListboxControlGroup : ControlGroup
     private void OnClick(object? sender, MouseEventArgs e)
     {
         SelectThis(false);
+        if (_isHeader)
+        {
+            HeaderCellClicked?.Invoke(ColumnAtMouse());
+        }
+    }
+
+    /// <summary>
+    /// Which of the row's cells the mouse is over, by the widths the cells were
+    /// laid out with. A header click is how the City Status advisor sorts, so the
+    /// column matters more than the row.
+    /// </summary>
+    private int ColumnAtMouse()
+    {
+        var x = Input.GetMousePosition().X - Bounds.X;
+        var offset = 0;
+        for (int i = 0; i < _labels.Count; i++)
+        {
+            var width = _labels[i].Label.Width;
+            if (x < offset + width)
+            {
+                return i;
+            }
+
+            offset += width;
+        }
+
+        return Math.Max(0, _labels.Count - 1);
     }
 
     public void SelectThis(bool softSelection)

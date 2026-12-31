@@ -27,6 +27,7 @@ public class Listbox : BaseControl
         set
         {
             _def = value;
+            _def.RebuildListbox = () => Update();
             if (_def.Type != null)
             {
                 _def.Looks = _active!.GetListboxLooks(_def.Type);
@@ -90,6 +91,16 @@ public class Listbox : BaseControl
         for (int i = 0; i < _def.Groups.Count; i++)
         {
             _controls.Add(new ListboxControlGroup(_controller, _def, i));
+        }
+
+        // A header row's cells ask the definition's owner to sort by that column;
+        // the rows themselves keep the ordinary select-a-row behaviour.
+        for (int i = 0; i < _controls.Count; i++)
+        {
+            if (_def.Groups[i].IsHeader && _def.HeaderColumnClicked is { } onHeaderColumn)
+            {
+                _controls[i].HeaderCellClicked += onHeaderColumn;
+            }
         }
 
         // Get total rows & columns (visible & non-visible)

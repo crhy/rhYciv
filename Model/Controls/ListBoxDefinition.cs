@@ -43,6 +43,19 @@ public class ListboxDefinition
 
     public ListboxLooks Looks { get; set; } = new();
 
+    /// <summary>
+    /// Called with the clicked column's index when a header row's cell is clicked,
+    /// if any group is marked <see cref="ListboxGroup.IsHeader"/>.
+    /// </summary>
+    public Action<int>? HeaderColumnClicked { get; set; }
+
+    /// <summary>
+    /// Set by the Listbox that owns this definition, so a caller that replaces
+    /// <see cref="Groups"/> (FindCity re-sorts its rows on a header click) can ask
+    /// the list to rebuild itself without holding the Listbox.
+    /// </summary>
+    public Action? RebuildListbox { get; set; }
+
     public void Update(IList<string> initialEntries)
     {
         Groups = [];

@@ -25,14 +25,35 @@ namespace RaylibUI.RunGame.Commands;
 /// reports what each city is at work on, and lets the player say otherwise without
 /// opening that city's window: the list says what a city is making, and choosing a
 /// city offers its legal alternatives in the same dialog the city window's Change
-/// button raises. Sorting the list into columns is the other half of row 31 and is
-/// not done here.
+/// button raises. The list is a table with a column header -- City, Tribe, Size,
+/// Shields, Food, Making -- and clicking a header cell sorts the rows by that
+/// column, clicking it again reverses the order.
 /// </para>
 /// </summary>
 public class FindCity(GameScreen gameScreen)
     : AlwaysOnCommand(gameScreen, CommandIds.FindCity, [new Shortcut(Key.C, true)])
 {
+    /// <summary>
+    /// The columns the City Status table sorts by.
+    /// </summary>
+    public enum CityStatusColumn
+    {
+        City,
+        Tribe,
+        Size,
+        Shields,
+        Food,
+        Making
+    }
+
     private List<City> _cities = [];
+    private CityStatusColumn _column = CityStatusColumn.City;
+    private bool _ascending = true;
+    private readonly ListboxDefinition _listbox = new()
+    {
+        Type = ListboxType.Default,
+        Rows = 16,
+    };
 
     public override void Action()
     {
@@ -42,37 +63,132 @@ public class FindCity(GameScreen gameScreen)
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        var listbox = new ListboxDefinition
-        {
-            Type = ListboxType.Default,
-            Rows = 16,
-        };
-        listbox.Update(_cities.Select(DescribeCity).ToList());
+        _listbox.Groups = BuildRows();
+        _listbox.HeaderColumnClicked = SortByColumn;
 
         // ReSharper disable once StringLiteralTypo
-        GameScreen.ShowPopup("FINDCITY", DialogClick, listBox: listbox);
+        GameScreen.ShowPopup("FINDCITY", DialogClick, listBox: _listbox);
     }
 
     /// <summary>
-    /// A city as the advisor lists it: which tribe it belongs to, and what its
-    /// workshops are busy with.
+    /// The table as the dialog shows it: the column header row first, then one row
+    /// per city, every cell carrying the width of its column so the rows line up.
     /// </summary>
-    private static string DescribeCity(City city)
+    private List<ListboxGroup> BuildRows()
     {
-        var atWork = city.ItemInProduction?.Title;
-        return atWork == null
-            ? $"{city.Name} ({city.Owner.Adjective})"
-            : $"{city.Name} ({city.Owner.Adjective}) at work on {atWork}";
+        var rows = new List<ListboxGroup>
+        {
+            new() { IsHeader = true, Elements = HeaderElements() }
+        };
+        rows.AddRange(_cities.Select(city => new ListboxGroup { Elements = RowElements(city) }));
+        return rows;
+    }
+
+    private List<ListboxGroupElement> HeaderElements()
+    {
+        return
+        [
+            new() { Text = HeaderText(CityStatusColumn.City, "City"), Width = ColumnWidths[0] },
+            new() { Text = HeaderText(CityStatusColumn.Tribe, "Tribe"), Width = ColumnWidths[1] },
+            new() { Text = HeaderText(CityStatusColumn.Size, "Size"), Width = ColumnWidths[2], HorizontalAlignment = HorizontalAlignment.Center },
+            new() { Text = HeaderText(CityStatusColumn.Shields, "Shields"), Width = ColumnWidths[3], HorizontalAlignment = HorizontalAlignment.Center },
+            new() { Text = HeaderText(CityStatusColumn.Food, "Food"), Width = ColumnWidths[4], HorizontalAlignment = HorizontalAlignment.Center },
+            new() { Text = HeaderText(CityStatusColumn.Making, "Making") },
+        ];
+    }
+
+    private static readonly int[] ColumnWidths = [150, 100, 50, 70, 60];
+
+    private string HeaderText(CityStatusColumn column, string text) =>
+        column == _column ? $"{text} {(_ascending ? "^" : "v")}" : text;
+
+    /// <summary>
+    /// A city as the table lists it: which tribe it belongs to, how big it is, what
+    /// it is producing, and what its workshops are busy with.
+    /// </summary>
+    private static List<ListboxGroupElement> RowElements(City city) =>
+    [
+        new() { Text = city.Name, Width = ColumnWidths[0] },
+        new() { Text = city.Owner.Adjective, Width = ColumnWidths[1] },
+        new() { Text = city.Size.ToString(), Width = ColumnWidths[2], HorizontalAlignment = HorizontalAlignment.Center },
+        new() { Text = city.Production.ToString(), Width = ColumnWidths[3], HorizontalAlignment = HorizontalAlignment.Center },
+        new() { Text = $"{city.SurplusHunger:+#;-#;0}", Width = ColumnWidths[4], HorizontalAlignment = HorizontalAlignment.Center },
+        new() { Text = city.ItemInProduction?.Title ?? "-" },
+    ];
+
+    /// <summary>
+    /// A header cell was clicked: sort by that column, and clicking the same column
+    /// again reverses the order. The rows are rebuilt in place so the dialog stays
+    /// open with the new order showing.
+    /// </summary>
+    private void SortByColumn(int column)
+    {
+        var clicked = (CityStatusColumn)column;
+        if (clicked == _column)
+        {
+            _ascending = !_ascending;
+        }
+        else
+        {
+            _column = clicked;
+            _ascending = true;
+        }
+
+        _cities = SortCities(_cities, _column, _ascending);
+        _listbox.Groups = BuildRows();
+        _listbox.RebuildListbox?.Invoke();
+    }
+
+    /// <summary>
+    /// The cities ordered by one column, ties broken by name so the order is the
+    /// same every time it is asked for. Clicking the same column again reverses
+    /// the whole order, the column and the name tie-break together.
+    /// </summary>
+    public static List<City> SortCities(IList<City> cities, CityStatusColumn column, bool ascending) =>
+        cities.OrderBy(city => city, new CityStatusComparer(column, ascending)).ToList();
+
+    /// <summary>
+    /// One column's order, and the city name behind it so two cities neither of
+    /// which the column separates still come out the same way every time.
+    /// </summary>
+    private sealed class CityStatusComparer(CityStatusColumn column, bool ascending) : IComparer<City>
+    {
+        public int Compare(City? x, City? y)
+        {
+            var left = x!;
+            var right = y!;
+            var byColumn = column switch
+            {
+                CityStatusColumn.Tribe => string.Compare(left.Owner.Adjective, right.Owner.Adjective,
+                    StringComparison.CurrentCultureIgnoreCase),
+                CityStatusColumn.Size => left.Size.CompareTo(right.Size),
+                CityStatusColumn.Shields => left.Production.CompareTo(right.Production),
+                CityStatusColumn.Food => left.SurplusHunger.CompareTo(right.SurplusHunger),
+                CityStatusColumn.Making => string.Compare(left.ItemInProduction?.Title ?? string.Empty,
+                    right.ItemInProduction?.Title ?? string.Empty, StringComparison.CurrentCultureIgnoreCase),
+                _ => string.Compare(left.Name, right.Name, StringComparison.CurrentCultureIgnoreCase),
+            };
+
+            if (byColumn != 0)
+            {
+                return ascending ? byColumn : -byColumn;
+            }
+
+            var byName = string.Compare(left.Name, right.Name, StringComparison.CurrentCultureIgnoreCase);
+            return ascending ? byName : -byName;
+        }
     }
 
     private void DialogClick(string button, int index, IList<bool>? checkboxes, IDictionary<string, string>? _)
     {
-        if (button != Labels.Ok || index < 0 || index >= _cities.Count)
+        // Row 0 is the column header; the cities follow it.
+        var rowIndex = index - 1;
+        if (button != Labels.Ok || rowIndex < 0 || rowIndex >= _cities.Count)
         {
             return;
         }
 
-        var city = _cities[index];
+        var city = _cities[rowIndex];
 
         // The view anchor is how the map is pointed somewhere that is not the
         // active unit; it is what middle-click panning uses, and it survives until
