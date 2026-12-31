@@ -4,6 +4,8 @@ using Model.Core;
 using Model.Core.Cities;
 using Model.Core.Player;
 using Model.Core.Production;
+using RhyCiv.Engine.Diplomacy;
+using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.Production;
 
 namespace RhyCiv.Engine;
@@ -97,6 +99,17 @@ public static class WonderProgress
     public static void Completed(IGame game, City city, Improvement wonder)
     {
         WithdrawFromProduction(wonder);
+
+        // Marco Polo's Embassy opens the builder's courts to the whole world:
+        // contact, and an embassy, with every other civilisation (Civilopedia).
+        if (wonder.Type == (int)ImprovementType.MpEmbassy)
+        {
+            foreach (var other in game.AllCivilizations.Where(civ => civ != city.Owner && civ.Alive))
+            {
+                DiplomacyFunctions.MakeContact(game, city.Owner, other);
+                DiplomacyFunctions.EstablishEmbassy(city.Owner, other);
+            }
+        }
 
         foreach (var rival in game.AllCivilizations.Where(civ => civ != city.Owner && civ.Alive))
         {

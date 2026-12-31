@@ -155,7 +155,21 @@ namespace RhyCiv.Engine
                 }
 
                 var shieldsBefore = city.ShieldsProgress;
-                city.ShieldsProgress += DifficultyRules.ShieldsBanked(game, city, shields);
+
+                // Capitalization turns the city's shield output into treasury
+                // income instead of accumulating construction progress
+                // (Civilopedia). One shield is one gold, and because nothing is
+                // banked the 999-shield cost is never reached while it stays in
+                // production: Capitalization is a standing mode, not a building
+                // that finishes.
+                if (city.ItemInProduction is BuildingProductionOrder { Improvement: { Type: (int)ImprovementType.Capitalization } })
+                {
+                    activeCiv.Money += shields;
+                }
+                else
+                {
+                    city.ShieldsProgress += DifficultyRules.ShieldsBanked(game, city, shields);
+                }
 
                 // Scaffolds going up, and a rival about to win the race. Reported
                 // from here because this is the only place the work actually

@@ -50,6 +50,13 @@ public static class GovernmentFunctions
     /// </summary>
     public const int AnarchyTurns = 2;
 
+    /// <summary>
+    /// A civilisation holding the active Statue of Liberty changes government with
+    /// greatly reduced disruption: one turn of Anarchy instead of two.
+    /// </summary>
+    public static int AnarchyTurnsFor(Civilization civ) =>
+        WonderFunctions.OwnsActiveWonder(civ, ImprovementType.StatueLiberty) ? 1 : AnarchyTurns;
+
     /// <summary>Where the loaded ruleset keeps an advance of this name, if it has one.</summary>
     private static int? AdvanceIndexNamed(Rules rules, string name) =>
         rules.Advances
@@ -71,6 +78,13 @@ public static class GovernmentFunctions
         }
 
         if (government == GovernmentType.Despotism)
+        {
+            return true;
+        }
+
+        // The Statue of Liberty lets a civilisation adopt any government form
+        // without the advance that normally opens it (Civilopedia).
+        if (WonderFunctions.OwnsActiveWonder(civ, ImprovementType.StatueLiberty))
         {
             return true;
         }
@@ -108,7 +122,7 @@ public static class GovernmentFunctions
             return;
         }
 
-        civ.AnarchyTurnsRemaining = AnarchyTurns;
+        civ.AnarchyTurnsRemaining = AnarchyTurnsFor(civ);
         AdoptGovernment(game, civ, GovernmentType.Anarchy);
     }
 

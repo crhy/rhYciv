@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RhyCiv.Engine;
 using RhyCiv.Engine.Advances;
+using RhyCiv.Engine.Enums;
 using Model.Core;
 using Model.Core.Mapping;
 using Model.Core.Player;
@@ -123,7 +125,15 @@ public static class DiplomacyFunctions
     /// What <paramref name="from"/> thinks of <paramref name="to"/>, on Civ II's
     /// hundred-point scale.
     /// </summary>
-    public static int Attitude(Civilization from, Civilization to)
+    public static int Attitude(Civilization from, Civilization to) =>
+        Math.Clamp(StoredAttitude(from, to) + WonderStandingBonus(to), 1, 100);
+
+    /// <summary>
+    /// The opinion recorded in the civilisation's own book, without the standing
+    /// its wonders grant. AdjustAttitude works on this, so a wonder's bonus is
+    /// read on top and never banked into the record.
+    /// </summary>
+    private static int StoredAttitude(Civilization from, Civilization to)
     {
         if (from.Attitude.Length <= to.Id)
         {
@@ -136,6 +146,16 @@ public static class DiplomacyFunctions
         // A civilisation that has never had an opinion recorded has no opinion.
         return from.Attitude[to.Id] == 0 ? NeutralAttitude : from.Attitude[to.Id];
     }
+
+    /// <summary>
+    /// The standing the Eiffel Tower and the United Nations add to how every other
+    /// civilisation regards their owner (Civilopedia). The docs give no number;
+    /// Civ II's scale runs to a hundred, so twenty-five points per active wonder is
+    /// a real shift without drowning out everything else.
+    /// </summary>
+    private static int WonderStandingBonus(Civilization civ) =>
+        (WonderFunctions.OwnsActiveWonder(civ, ImprovementType.EiffelTower) ? 25 : 0) +
+        (WonderFunctions.OwnsActiveWonder(civ, ImprovementType.UnitedNations) ? 25 : 0);
 
     /// <summary>
     /// What a civilisation's court thinks of another, in Civ II's own words.
@@ -205,7 +225,7 @@ public static class DiplomacyFunctions
 
     public static void AdjustAttitude(Civilization from, Civilization to, int change)
     {
-        var attitude = Math.Clamp(Attitude(from, to) + change, 1, 100);
+        var attitude = Math.Clamp(StoredAttitude(from, to) + change, 1, 100);
         from.Attitude[to.Id] = attitude;
     }
 
