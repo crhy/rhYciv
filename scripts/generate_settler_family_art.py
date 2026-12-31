@@ -3,9 +3,11 @@
 
 rhYciv#200: the shipped settlers sprite was the warrior's silhouette with the
 sword painted off, so on the map a settler and a warrior read as the same blob.
-This generator composes a genuinely different sprite: two adults and two small
-children on the move, one adult shouldering a bedroll, a packed hand-cart at the
-end of the line, and no weapons or shields anywhere.
+This generator composes a genuinely different sprite: one parent and two small
+children on the move, the parent shouldering a bedroll, a packed hand-cart at the
+end of the line, and no weapons or shields anywhere. The family is framed tall
+and narrow like the infantry neighbours (warriors 172x258, engineers 152x260) so
+it reads at the map's 48px unit cell instead of spreading into a wide smear.
 
 It is deterministic (seeded) and hand-made per docs/notes/rhyciv-generated-art-direction.md:
 every contour gets a fixed wobble, the figures are spaced with a jitter instead
@@ -153,23 +155,23 @@ def compose():
     img = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    ground = 248
+    ground = 260
 
     # --- pass 1: silhouettes, spaced with a jitter, walking left to right ---
-    # a small family on the move: parent, toddler, parent, child, packed cart.
-    # adult A (leading, shoulders a bedroll)
-    x0 = 70 + rng.randint(-3, 3)
-    adult(draw, x0, ground, 1.0, rng, tilt=-1)
-    bedroll_over_shoulder(draw, x0 - 16, ground - 108, rng)
-    # child 1 (toddler) trotting beside adult A
-    child(draw, x0 + 30 + rng.randint(-2, 2), ground - 1, 0.55, rng)
-    # adult B (the second parent, slightly shorter, closer to centre)
-    x1 = 140 + rng.randint(-3, 3)
-    adult(draw, x1, ground, 0.94, rng, tilt=1)
-    # child 2 a bit behind adult B, clear of the cart
-    child(draw, x1 + 36 + rng.randint(-2, 2), ground - 1, 0.5, rng)
+    # A small family on the move: one parent and two children with the packed
+    # hand-cart. Composed tight and tall - the parent runs at the infantry
+    # neighbours' size (warriors 172x258, engineers 152x260) - so the group reads
+    # as one unit at the map's 48px cell instead of spreading into a wide smear,
+    # and the figures stay separate clusters rather than fusing into one mass.
+    # the parent (leading, shoulders a bedroll)
+    x0 = 80 + rng.randint(-2, 2)
+    adult(draw, x0, ground, 1.8, rng, tilt=-1)
+    bedroll_over_shoulder(draw, x0 - 16, ground - 112, rng)
+    # the two children trotting in front of the parent, side by side
+    child(draw, 130 + rng.randint(-2, 2), ground - 1, 0.62, rng)
+    child(draw, 162 + rng.randint(-2, 2), ground - 1, 0.55, rng)
     # --- packed hand-cart at the tail (separate cluster) ---
-    cart(draw, 236 + rng.randint(-3, 3), ground, rng)
+    cart(draw, 185 + rng.randint(-2, 2), ground, rng)
 
     return img
 
@@ -197,36 +199,38 @@ def apply_hand_edges(img):
     return Image.fromarray(np.clip(merged, 0, 255).astype(np.uint8))
 
 
-# How the reframed family is placed on the canvas. The other unit art runs
-# nearly edge to edge with its feet near the bottom (warriors 28px of air below,
-# chariot 3px, horsemen 55px); the family is set down the same way.
-REFRAME_WIDTH = 290
-REFRAME_BOTTOM_GAP = 28
+# How the reframed family is placed on the canvas. The infantry neighbours run
+# tall and narrow in the 300x300 canvas (warriors 172x258, engineers 152x260)
+# with their feet near the bottom; the family is framed to match that height so
+# every consumer that fits the whole canvas - the map, city windows, status
+# panels - draws it at the neighbours' size instead of a wide, short smear.
+REFRAME_HEIGHT = 250
+REFRAME_BOTTOM_GAP = 24
 
 
 def reframe(img):
     """Fit the family to the canvas the way the rest of the unit art is framed.
 
-    The family is a wide, low procession. Left at composition scale its drawn
-    content is 216x147 in the middle of the 300x300 canvas, and every consumer
-    that fits the whole canvas - the map, city windows, status panels - draws it
-    at little more than half the height of the taller units, which is how the
-    rc1 screenshot came to show the settler as a tiny icon. Crop to the drawn
-    content, scale it up to nearly fill the canvas width (the width the other
-    wide units run at), and set it down with the feet near the bottom.
+    The family is composed tight and tall, so its drawn content is already close
+    to the infantry neighbours' box. Crop to the drawn content, scale it to the
+    neighbours' framing height, and set it down with the feet near the bottom.
     """
     bounds = img.getchannel("A").getbbox()
     if bounds is None:
         return img
 
     content = img.crop(bounds)
-    scale = REFRAME_WIDTH / content.width
-    content = content.resize((REFRAME_WIDTH, max(1, round(content.height * scale))),
-                             Image.Resampling.LANCZOS)
+    scale = REFRAME_HEIGHT / content.height
+    new_w = max(1, round(content.width * scale))
+    if new_w > CANVAS - 8:
+        scale = (CANVAS - 8) / content.width
+        new_w = CANVAS - 8
+    new_h = max(1, round(content.height * scale))
+    content = content.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
     out = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-    x = (CANVAS - content.width) // 2
-    y = CANVAS - REFRAME_BOTTOM_GAP - content.height
+    x = (CANVAS - new_w) // 2
+    y = CANVAS - REFRAME_BOTTOM_GAP - new_h
     out.alpha_composite(content, (x, y))
     return out
 

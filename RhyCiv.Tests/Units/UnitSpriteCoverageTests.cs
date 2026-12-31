@@ -82,13 +82,25 @@ public class UnitSpriteCoverageTests
         // The settler family used to sit at composition scale in the middle of
         // the 300x300 canvas (216x147 of content), and every consumer that fits
         // the whole canvas drew it at little more than half the height of the
-        // taller units - the rc1 screenshot's "tiny icon". The generator now
-        // reframes it to nearly fill the canvas width with the feet near the
-        // bottom, the way warriors, chariot and horsemen are framed.
-        var settlers = Path.Combine(FindRepositoryRoot(), "RaylibUI", "FOSSart", "Units", "settlers.png");
-        Assert.True(File.Exists(settlers), $"missing settler art: {settlers}");
+        // taller units - the rc1 screenshot's "tiny icon". The wide reframe that
+        // followed (290x197) fixed the height but left the settler much wider and
+        // shorter than its infantry neighbours, so on the map it read as a wide
+        // smear next to the tall warrior and engineer. The contract is the one the
+        // comment always meant: the settler's opaque box is framed like the other
+        // units, i.e. within 15% of the infantry neighbours' box on both axes.
+        var unitsDirectory = Path.Combine(FindRepositoryRoot(), "RaylibUI", "FOSSart", "Units");
+        var settlerBox = OpaqueBox(Path.Combine(unitsDirectory, "settlers.png"));
+        var warriorBox = OpaqueBox(Path.Combine(unitsDirectory, "warriors.png"));
+        var engineerBox = OpaqueBox(Path.Combine(unitsDirectory, "engineers.png"));
 
-        var art = Images.LoadImageFromFile(settlers).Image;
+        AssertCloseToNeighbour(settlerBox.Width, warriorBox.Width, engineerBox.Width);
+        AssertCloseToNeighbour(settlerBox.Height, warriorBox.Height, engineerBox.Height);
+    }
+
+    private static (int Width, int Height) OpaqueBox(string path)
+    {
+        Assert.True(File.Exists(path), $"missing unit art: {path}");
+        var art = Images.LoadImageFromFile(path).Image;
         var colours = art.LoadColors();
         var minX = art.Width;
         var maxX = -1;
@@ -109,10 +121,14 @@ public class UnitSpriteCoverageTests
         }
 
         Image.UnloadColors(colours);
-        var width = maxX - minX + 1;
-        var height = maxY - minY + 1;
-        Assert.True(width >= 250, $"settler art is still narrow: {width}px of content (was 216 before the reframe)");
-        Assert.True(height >= 170, $"settler art is still short: {height}px of content (was 147 before the reframe)");
+        return (maxX - minX + 1, maxY - minY + 1);
+    }
+
+    private static void AssertCloseToNeighbour(int settler, int warrior, int engineer)
+    {
+        const float tolerance = 0.15f;
+        Assert.InRange(settler / (float)warrior, 1f - tolerance, 1f + tolerance);
+        Assert.InRange(settler / (float)engineer, 1f - tolerance, 1f + tolerance);
     }
 
     [Fact]
