@@ -8,6 +8,7 @@ using Model.Core.GameRules;
 using Model.Core.Production;
 using Model.Input;
 using RaylibUI.BasicTypes;
+using Raylib_CSharp.Colors;
 
 namespace RaylibUI.RunGame.Commands;
 
@@ -47,11 +48,47 @@ public class FindCity(GameScreen gameScreen)
             Type = ListboxType.Default,
             Rows = 16,
         };
-        listbox.Update(_cities.Select(DescribeCity).ToList());
+        listbox.Groups = _cities.Select(DescribeCityRow).ToList();
 
         // ReSharper disable once StringLiteralTypo
         GameScreen.ShowPopup("FINDCITY", DialogClick, listBox: listbox);
     }
+
+    /// <summary>
+    /// A city as the advisor lists it: which tribe it belongs to, and what its
+    /// workshops are busy with. The row carries the Civ II advisor's colour for
+    /// what the city is making -- a unit in teal, a wonder in gold -- so the list
+    /// reads at a glance the way the old city-status advisor did.
+    /// </summary>
+    private static ListboxGroup DescribeCityRow(City city)
+    {
+        var colour = ProductionColour(city.ItemInProduction);
+        return new ListboxGroup
+        {
+            Elements =
+            [
+                new ListboxGroupElement
+                {
+                    Text = DescribeCity(city),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FrontColorOverride = colour,
+                    ShadowColorOverride = colour is null ? null : Color.Black,
+                }
+            ]
+        };
+    }
+
+    /// <summary>
+    /// The Civ II advisor colour for a city's current project: teal while it is
+    /// raising a unit, gold while it is raising a wonder, plain otherwise. The
+    /// same two colours the deleted city-status advisor used.
+    /// </summary>
+    public static Color? ProductionColour(IProductionOrder? order) => order switch
+    {
+        UnitProductionOrder => new Color(63, 187, 199, 255),
+        BuildingProductionOrder { Improvement.IsWonder: true } => new Color(255, 223, 79, 255),
+        _ => null,
+    };
 
     /// <summary>
     /// A city as the advisor lists it: which tribe it belongs to, and what its

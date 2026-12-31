@@ -8,7 +8,9 @@ using Model.Core;
 using Model.Core.Cities;
 using Model.Core.GameRules;
 using Model.Core.Production;
+using Model.Core.Units;
 using RaylibUI.RunGame.Commands;
+using Raylib_CSharp.Colors;
 
 namespace RhyCiv.Tests.Production;
 
@@ -76,6 +78,39 @@ public class CityStatusAdvisorProductionEditTests
         city.ItemInProduction = new Mock<IProductionOrder>().Object;
 
         Assert.False(ProductionPossibilities.ProductionValid(city));
+    }
+
+    [Fact]
+    public void AUnitProjectIsListedInTheAdvisorsTeal()
+    {
+        var unit = new UnitProductionOrder(
+            new UnitDefinition { Name = "Warriors", Type = 0, Flags = new bool[20] }, 0);
+
+        Assert.Equal(new Color(63, 187, 199, 255), FindCity.ProductionColour(unit));
+    }
+
+    [Fact]
+    public void AWonderProjectIsListedInTheAdvisorsGold()
+    {
+        var wonder = new BuildingProductionOrder(
+            new Improvement { Name = "Statue of Liberty", Type = 58, IsWonder = true }, 0, 0);
+
+        Assert.Equal(new Color(255, 223, 79, 255), FindCity.ProductionColour(wonder));
+    }
+
+    [Fact]
+    public void APlainBuildingProjectIsListedUncoloured()
+    {
+        var building = new BuildingProductionOrder(
+            new Improvement { Name = "Library", Type = 40 }, 0, 0);
+
+        Assert.Null(FindCity.ProductionColour(building));
+    }
+
+    [Fact]
+    public void ACityWithNothingToReportIsListedUncoloured()
+    {
+        Assert.Null(FindCity.ProductionColour(null));
     }
 
     private static (Rules Rules, City City) ACityAtWork()
