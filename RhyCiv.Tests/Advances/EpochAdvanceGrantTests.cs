@@ -14,9 +14,13 @@ namespace RhyCiv.Tests.Advances;
 /// the rules -- the shape a save leaves behind, because saving trims trailing
 /// false values and loading accepts the compact array. The epoch check used to
 /// read a sibling technology by index before the array was expanded, so the
-/// first grant of an epoch technology threw IndexOutOfRangeException (#206):
-/// Automobile (5), Electronics (24), Invention (38) and Physics (60) on a
-/// fresh generated game, each with an empty Advances array.
+/// first grant of an epoch technology threw IndexOutOfRangeException (#206).
+/// <para>
+/// The four technologies are the ones the issue reported by their legacy
+/// <c>AdvanceType</c> names -- Automobile, Engineering, Iron Working and
+/// Physics -- at the indices the loaded rules put them at: 5, 24, 38 and 60,
+/// which the rules call Automobile, Electronics, Invention and Philosophy.
+/// </para>
 /// </summary>
 public class EpochAdvanceGrantTests
 {

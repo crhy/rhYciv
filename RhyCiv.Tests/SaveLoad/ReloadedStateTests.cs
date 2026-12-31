@@ -58,17 +58,62 @@ public class ReloadedStateTests : IDisposable
         Assert.Equal(expected, city.ShieldsProgress);
         Assert.True(city.ProductionChanged);
 
-        var reloaded = SaveAndLoad(game, ruleset);
+        var reloaded = TwiceReloaded(game, ruleset);
         var reloadedCity = reloaded.AllCities.First(candidate => candidate.Name == "Shield Test");
 
         // The flag and the shields both come back, so switching back to the unit
         // charges nothing a second time: the penalty is once a turn, not once a
-        // switch.
+        // switch. Two consecutive round trips, because the issue asks for the
+        // same assertions there.
         Assert.True(reloadedCity.ProductionChanged);
         Assert.Equal(expected, reloadedCity.ShieldsProgress);
 
         reloadedCity.ChangeProduction(unitOrder, rules);
         Assert.Equal(expected, reloadedCity.ShieldsProgress);
+    }
+
+    /// <summary>
+    /// The migration fixture for the city fields: a save written before any of
+    /// them carries none, and reads back as the behaviour those saves were played
+    /// with -- no switch charged yet, support off, never lifted, no routes.
+    /// </summary>
+    [Fact]
+    public void ALegacyCity_FallsBackToTheBehaviourOldSavesWerePlayedWith()
+    {
+        var (game, ruleset, rules) = CleanRoomGameFactory.CreateGame();
+        game.ConnectPlayer(new MockPlayer(game.GetPlayerCiv));
+        var civ = game.GetPlayerCiv;
+        var city = CityActions.BuildCity(civ.Units.First(unit => !unit.Dead), game, "Legacy City");
+
+        var orders = ProductionOrder.GetAll(rules);
+        city.ItemInProduction = orders.OfType<UnitProductionOrder>().First();
+        city.ShieldsProgress = 40;
+        city.ChangeProduction(orders.OfType<BuildingProductionOrder>()
+            .First(order => !order.Improvement.IsWonder), rules);
+        city.SupportTroopsInCity = true;
+        city.AirliftTurn = 3;
+        city.TradeRoutes = [new TradeRoute { Commodity = rules.CaravanCommoditie[0], Destination = 0 }];
+        city.ActiveTradeRoutes = 1;
+
+        var path = Path.Combine(_directory, "legacy-city.sav");
+        Write(game, ruleset, path);
+        File.WriteAllText(path, WithoutProperties(File.ReadAllText(path),
+            "ProductionChanged", "SupportTroopsInCity", "AirliftTurn", "Routes"));
+
+        var reloaded = new JsonSavFile().LoadGame(File.ReadAllBytes(path), ruleset,
+            RulesParser.ParseRules(ruleset));
+        var reloadedCity = reloaded.AllCities.First(candidate => candidate.Name == "Legacy City");
+
+        Assert.False(reloadedCity.ProductionChanged);
+        Assert.False(reloadedCity.SupportTroopsInCity);
+        Assert.Equal(-1, reloadedCity.AirliftTurn);
+        Assert.Empty(reloadedCity.TradeRoutes);
+        Assert.Equal(0, reloadedCity.ActiveTradeRoutes);
+
+        // The shields the switch had already charged are still there: the penalty
+        // is simply charged again on the next switch, as the turn reset allows.
+        Assert.Equal(40 - 40 * Math.Clamp(rules.Cosmic.ShieldPenaltyTypeChange, 0, 100) / 100,
+            reloadedCity.ShieldsProgress);
     }
 
     [Fact]
