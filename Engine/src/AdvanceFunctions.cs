@@ -399,16 +399,44 @@ namespace RhyCiv.Engine.Advances
             return tech < civ.Advances.Length && civ.Advances[tech];
         }
 
+        /// <summary>
+        /// How many advances the research menu shows on Chieftain. Each step up the
+        /// difficulty takes one away, down to two on Deity.
+        /// </summary>
+        private const int MenuSlotsAtChieftain = 7;
+
+        /// <summary>
+        /// What the research menu offers: the advances this civilisation qualifies
+        /// for, cut down to what the difficulty allows.
+        /// <para>
+        /// Civ II hands out "a menu of possible advances (often not all that you
+        /// have qualified for)". This offered every qualified advance at every
+        /// difficulty, so the menu only ever shrank as advances were learned. The
+        /// cut keeps the advances the ruleset rates most valuable -- the same order
+        /// <see cref="AiPlayer"/> sorts by when it chooses -- so the computer's own
+        /// pick is never the one culled, and at least one is always left.
+        /// </para>
+        /// </summary>
         public static List<Advance> CalculateAvailableResearch(IGame game, Civilization activeCiv)
         {
             var allAvailable = game.Rules.Advances.Where(a =>
                 GetAdvanceGroupAccess(activeCiv, a) == AdvanceGroupAccess.CanResearch &&
                 HasTech(activeCiv, a.Prereq1) && HasTech(activeCiv, a.Prereq2) &&
                 (a.Index >= activeCiv.Advances.Length || !activeCiv.Advances[a.Index])).ToList();
-            
-            //TODO: cull list based on difficulty
-            return allAvailable.ToList();
+
+            var slots = Math.Clamp(MenuSlotsAtChieftain - Difficulty(game), 1, MenuSlotsAtChieftain);
+            var kept = allAvailable
+                .OrderByDescending(a => a.AIvalue)
+                .ThenBy(a => a.Index)
+                .Take(slots)
+                .Select(a => a.Index)
+                .ToHashSet();
+
+            return allAvailable.Where(a => kept.Contains(a.Index)).ToList();
         }
+
+        private static int Difficulty(IGame game) =>
+            Math.Clamp(game.DifficultyLevel, (int)DifficultyType.Chieftain, (int)DifficultyType.Deity);
         
         /// <summary>
         /// Every advance this civilisation still has to learn before

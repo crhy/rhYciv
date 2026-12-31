@@ -34,94 +34,94 @@
 1
 
 @CIVILIZE
-Advanced Flight, 4, 0, A40, A2B, 3, 1 ; A00
-Alphabet, 4, 0, nil, nil, 0, 0 ; A01
-Amphibious Warfare, 4, 0, A38, A4E, 2, 2 ; A02
+Advanced Flight, 5, 0, A40, A2B, 3, 1 ; A00
+Alphabet, 3, 0, nil, nil, 0, 0 ; A01
+Amphibious Warfare, 5, 0, A38, A4E, 2, 2 ; A02
 Astronomy, 4, 0, A37, A30, 0, 0 ; A03
-Atomic Theory, 4, 0, A53, A3C, 1, 0 ; A04
-Automobile, 4, 0, A0E, A4C, 3, 1 ; A05
+Atomic Theory, 2, 0, A53, A3C, 1, 0 ; A04
+Automobile, 6, 0, A0E, A4C, 3, 1 ; A05
 Banking, 4, 0, A54, A50, 1, 3 ; A06
-Bridge Building, 4, 0, A26, A12, 0, 1 ; A07
-Bronze Working, 4, 0, nil, nil, 0, 1 ; A08
+Bridge Building, 2, 0, A26, A12, 0, 1 ; A07
+Bronze Working, 6, 0, nil, nil, 0, 1 ; A08
 Ceremonial Burial, 4, 0, nil, nil, 0, 3 ; A09
-Chemistry, 4, 0, A55, A31, 1, 0 ; A0A
+Chemistry, 3, 0, A55, A31, 1, 0 ; A0A
 Chivalry, 4, 0, A1C, A23, 1, 2 ; A0B
 Code of Laws, 4, 0, A01, nil, 0, 3 ; A0C
 Combined Arms, 4, 0, A34, A00, 3, 2 ; A0D
-Combustion, 4, 0, A43, A1B, 3, 1 ; A0E
-Communism, 4, 0, A3B, A24, 2, 3 ; A0F
+Combustion, 5, 0, A43, A1B, 3, 1 ; A0E
+Communism, 6, 0, A3B, A24, 2, 3 ; A0F
 Computers, 4, 0, A2F, A33, 3, 1 ; A10
-Conscription, 4, 0, A14, A32, 2, 2 ; A11
+Conscription, 5, 0, A14, A32, 2, 2 ; A11
 Construction, 4, 0, A2E, A13, 0, 1 ; A12
 Currency, 4, 0, A08, nil, 0, 3 ; A13
-Democracy, 4, 0, A06, A25, 1, 3 ; A14
-Economics, 4, 0, A06, A55, 1, 3 ; A15
-Electricity, 4, 0, A32, A2C, 2, 1 ; A16
+Democracy, 6, 0, A06, A25, 1, 3 ; A14
+Economics, 3, 0, A06, A55, 1, 3 ; A15
+Electricity, 5, 0, A32, A2C, 2, 1 ; A16
 Electronics, 4, 0, A4F, A16, 2, 1 ; A17
 Engineering, 4, 0, A51, A12, 0, 1 ; A18
-Environmentalism, 4, 0, A42, A49, 3, 3 ; A19
+Environmentalism, 3, 0, A42, A49, 3, 3 ; A19
 Espionage, 4, 0, A0F, A14, 2, 2 ; A1A
 Explosives, 4, 0, A22, A0A, 1, 1 ; A1B
-Feudalism, 4, 0, A56, A35, 0, 2 ; A1C
+Feudalism, 6, 0, A56, A35, 0, 2 ; A1C
 Flight, 4, 0, A0E, A53, 3, 1 ; A1D
 Fundamentalism, 4, 0, A52, A11, 2, 3 ; A1E
-Fusion Power, 4, 0, A3A, A4D, 3, 0 ; A1F
-Genetic Engineering, 4, 0, A31, A4F, 2, 0 ; A20
+Fusion Power, 2, 0, A3A, A4D, 3, 0 ; A1F
+Genetic Engineering, 3, 0, A31, A4F, 2, 0 ; A20
 Guerilla Warfare, 4, 0, A0F, A4E, 2, 2 ; A21
-Gunpowder, 4, 0, A25, A26, 1, 2 ; A22
-Horseback Riding, 4, 0, nil, nil, 0, 2 ; A23
-Industrialization, 4, 0, A41, A06, 2, 3 ; A24
+Gunpowder, 5, 0, A25, A26, 1, 2 ; A22
+Horseback Riding, 5, 0, nil, nil, 0, 2 ; A23
+Industrialization, 6, 0, A41, A06, 2, 3 ; A24
 Invention, 4, 0, A18, A2A, 1, 1 ; A25
-Iron Working, 4, 0, A08, A56, 0, 1 ; A26
+Iron Working, 5, 0, A08, A56, 0, 1 ; A26
 Labor Union, 4, 0, A2F, A21, 3, 3 ; A27
-Laser, 4, 0, A2F, A3A, 3, 0 ; A28
+Laser, 3, 0, A2F, A3A, 3, 0 ; A28
 Leadership, 4, 0, A0B, A22, 1, 2 ; A29
 Literacy, 4, 0, A57, A0C, 0, 0 ; A2A
-Machine Tools, 4, 0, A4C, A4E, 2, 1 ; A2B
+Machine Tools, 5, 0, A4C, A4E, 2, 1 ; A2B
 Magnetism, 4, 0, A26, A3C, 1, 0 ; A2C
-Map Making, 4, 0, A01, nil, 0, 1 ; A2D
+Map Making, 5, 0, A01, nil, 0, 1 ; A2D
 Masonry, 4, 0, nil, nil, 0, 1 ; A2E
 Mass Production, 4, 0, A05, A4F, 3, 1 ; A2F
-Mathematics, 4, 0, A01, A2E, 0, 0 ; A30
+Mathematics, 5, 0, A01, A2E, 0, 0 ; A30
 Medicine, 4, 0, A3B, A54, 1, 0 ; A31
-Metallurgy, 4, 0, A22, A55, 1, 2 ; A32
-Miniaturization, 4, 0, A2B, A17, 3, 1 ; A33
-Mobile Warfare, 4, 0, A05, A4E, 3, 2 ; A34
-Monarchy, 4, 0, A09, A0C, 0, 3 ; A35
-Monotheism, 4, 0, A3B, A3E, 1, 3 ; A36
+Metallurgy, 6, 0, A22, A55, 1, 2 ; A32
+Miniaturization, 3, 0, A2B, A17, 3, 1 ; A33
+Mobile Warfare, 5, 0, A05, A4E, 3, 2 ; A34
+Monarchy, 6, 0, A09, A0C, 0, 3 ; A35
+Monotheism, 5, 0, A3B, A3E, 1, 3 ; A36
 Mysticism, 4, 0, A09, nil, 0, 3 ; A37
-Navigation, 4, 0, A48, A03, 0, 1 ; A38
-Nuclear Fission, 4, 0, A2F, A04, 3, 0 ; A39
+Navigation, 6, 0, A48, A03, 0, 1 ; A38
+Nuclear Fission, 3, 0, A2F, A04, 3, 0 ; A39
 Nuclear Power, 4, 0, A39, A17, 3, 0 ; A3A
-Philosophy, 4, 0, A37, A2A, 0, 3 ; A3B
-Physics, 4, 0, A2A, A38, 1, 0 ; A3C
-Plastics, 4, 0, A43, A49, 3, 1 ; A3D
+Philosophy, 3, 0, A37, A2A, 0, 3 ; A3B
+Physics, 3, 0, A2A, A38, 1, 0 ; A3C
+Plastics, 2, 0, A43, A49, 3, 1 ; A3D
 Polytheism, 4, 0, A23, A09, 0, 3 ; A3E
-Pottery, 4, 0, nil, nil, 0, 1 ; A3F
-Radio, 4, 0, A1D, A16, 3, 1 ; A40
-Railroad, 4, 0, A4B, A07, 1, 1 ; A41
-Recycling, 4, 0, A2F, A14, 3, 3 ; A42
+Pottery, 3, 0, nil, nil, 0, 1 ; A3F
+Radio, 3, 0, A1D, A16, 3, 1 ; A40
+Railroad, 3, 0, A4B, A07, 1, 1 ; A41
+Recycling, 3, 0, A2F, A14, 3, 3 ; A42
 Refining, 4, 0, A0A, A4F, 2, 1 ; A43
-Refrigeration, 4, 0, A47, A16, 2, 1 ; A44
-Robotics, 4, 0, A34, A10, 3, 2 ; A45
-Rocketry, 4, 0, A00, A17, 3, 2 ; A46
-Sanitation, 4, 0, A18, A31, 1, 1 ; A47
-Seafaring, 4, 0, A3F, A2D, 0, 1 ; A48
+Refrigeration, 3, 0, A47, A16, 2, 1 ; A44
+Robotics, 5, 0, A34, A10, 3, 2 ; A45
+Rocketry, 5, 0, A00, A17, 3, 2 ; A46
+Sanitation, 3, 0, A18, A31, 1, 1 ; A47
+Seafaring, 5, 0, A3F, A2D, 0, 1 ; A48
 Space Flight, 4, 0, A10, A46, 3, 0 ; A49
 Stealth, 4, 0, A4D, A45, 3, 2 ; A4A
-Steam Engine, 4, 0, A3C, A25, 1, 0 ; A4B
-Steel, 4, 0, A16, A24, 2, 1 ; A4C
-Superconductors, 4, 0, A3A, A28, 3, 0 ; A4D
-Tactics, 4, 0, A11, A29, 2, 2 ; A4E
-The Corporation, 4, 0, A15, A24, 2, 3 ; A4F
-The Republic, 4, 0, A0C, A2A, 0, 3 ; A50
+Steam Engine, 5, 0, A3C, A25, 1, 0 ; A4B
+Steel, 5, 0, A16, A24, 2, 1 ; A4C
+Superconductors, 3, 0, A3A, A28, 3, 0 ; A4D
+Tactics, 5, 0, A11, A29, 2, 2 ; A4E
+The Corporation, 6, 0, A15, A24, 2, 3 ; A4F
+The Republic, 6, 0, A0C, A2A, 0, 3 ; A50
 The Wheel, 4, 0, A23, nil, 0, 1 ; A51
-Theology, 4, 0, A1C, A36, 1, 3 ; A52
+Theology, 6, 0, A1C, A36, 1, 3 ; A52
 Theory of Gravity, 4, 0, A03, A55, 1, 0 ; A53
-Trade, 4, 0, A13, A0C, 0, 3 ; A54
+Trade, 6, 0, A13, A0C, 0, 3 ; A54
 University, 4, 0, A30, A3B, 1, 0 ; A55
-Warrior Code, 4, 0, nil, nil, 0, 2 ; A56
-Writing, 4, 0, A01, nil, 0, 0 ; A57
+Warrior Code, 5, 0, nil, nil, 0, 2 ; A56
+Writing, 5, 0, A01, nil, 0, 0 ; A57
 
 @IMPROVE
 Nothing, 1, 0, nil

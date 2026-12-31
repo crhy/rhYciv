@@ -151,6 +151,16 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Rules
 
+- The research menu is no longer the whole tree. Civ II hands out "a menu of
+  possible advances (often not all that you have qualified for)"; this offered
+  every advance a civilisation qualified for at every difficulty. The menu now
+  narrows one slot per difficulty step, from seven on Chieftain to two on Deity,
+  keeping the advances the ruleset rates most valuable and never leaving it empty.
+  The ruleset's own AI research values were likewise flat — all 88 advances were
+  written `4`, so the computer's "pick the highest value" research had nothing to
+  sort on. They now run 2 to 6 by what an advance unlocks: a form of government
+  highest, a unit next, an improvement below that, and an advance that opens
+  nothing and leads nowhere lowest (#9).
 - Ticking "Give nearby units their orders together" in Advanced Settings makes
   the game finish the area the player is working on before it offers a unit
   anywhere else, instead of jumping to whichever unit happens to come first in
