@@ -351,12 +351,23 @@ namespace RhyCiv.Engine
                 // told somebody got there first. Both belong at the
                 // completed-advance moment rather than inside GiveAdvance:
                 // Philosophy taken with a diplomat or kept from a conquered
-                // city neither pays out nor speaks.
+                // city neither pays out nor speaks. Whether the advance was
+                // already in somebody else's hands before this completion
+                // decides which of the two happens: a first discovery pays
+                // and tells the world, anything later -- a second discovery,
+                // or an older save that knows the advance but not who found
+                // it -- only tells the civilisation that just completed it,
+                // naming nobody the record cannot identify.
                 if (game.IsPhilosophy(completedAdvance))
                 {
-                    game.PhilosophyFreeAdvanceGrant(activeCiv);
-                    if (game.PhilosophyDiscoveredBy(activeCiv))
+                    var philosophy = AdvanceFunctions.PhilosophyIndex(game.Rules);
+                    var alreadyKnown = philosophy is not null && game.AllCivilizations.Any(other =>
+                        other.Id != activeCiv.Id && other.Alive &&
+                        AdvanceFunctions.HasTech(other, philosophy.Value));
+
+                    if (!alreadyKnown && game.PhilosophyDiscoveredBy(activeCiv))
                     {
+                        game.PhilosophyFreeAdvanceGrant(activeCiv);
                         foreach (var other in game.AllCivilizations)
                         {
                             if (other.Id == activeCiv.Id || !other.Alive)
@@ -369,6 +380,10 @@ namespace RhyCiv.Engine
                                 game.Players[other.Id].AdvanceDiscoveredByRival(notice);
                             }
                         }
+                    }
+                    else if (game.PhilosophyDiscoveredNotice(activeCiv) is { } notice)
+                    {
+                        player.AdvanceDiscoveredByRival(notice);
                     }
                 }
 

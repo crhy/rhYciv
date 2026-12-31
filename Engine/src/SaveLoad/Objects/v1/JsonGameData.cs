@@ -1,4 +1,5 @@
 using Model.Core;
+using RhyCiv.Engine.Advances;
 
 namespace RhyCiv.Engine.SaveLoad;
 
@@ -56,6 +57,10 @@ public class JsonGameData : IGameData
 
             CitiesBuiltSoFar[tribeId] = civAndCityCount.Value;
         }
+
+        // Who discovered each advance first, so a reloaded game knows who got
+        // there first and does not hand the first-discovery reward out again.
+        Discoverers = AdvanceFunctions.DiscoveredBy(game);
     }
     public int DifficultyLevel { set; get; }
     public int TurnNumber { set; get; }
@@ -66,4 +71,5 @@ public class JsonGameData : IGameData
     public int GlobalTempRiseOccured { set; get; }
     public int NoOfTurnsOfPeace { set; get; }
     public int[] CitiesBuiltSoFar { set; get; }
+    public int[] Discoverers { set; get; }
 }

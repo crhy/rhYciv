@@ -100,6 +100,11 @@ namespace RhyCiv.Engine
             GlobalTempRiseOccured = gameData.GlobalTempRiseOccured;
             NoOfTurnsOfPeace = gameData.NoOfTurnsOfPeace;
 
+            // SetupTech started every advance with nobody having discovered it,
+            // loaded games included; put the save's record of who got there
+            // first back, so the first-discovery reward is not handed out again.
+            AdvanceFunctions.RestoreDiscoveredBy(this, gameData.Discoverers);
+
             var playerCiv = GetPlayerCiv;
             if (playerCiv != null)
             {

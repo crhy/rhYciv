@@ -134,10 +134,42 @@ namespace RhyCiv.Engine.Advances
         /// </summary>
         private const string PhilosophyAdvanceName = "Philosophy";
 
-        private static int? PhilosophyIndex(Rules rules) =>
+        public static int? PhilosophyIndex(Rules rules) =>
             rules.Advances
                 .FirstOrDefault(advance => string.Equals(advance.Name, PhilosophyAdvanceName,
                     StringComparison.OrdinalIgnoreCase)) is { } advance ? advance.Index : null;
+
+        /// <summary>
+        /// Who discovered each advance first, one entry per advance in the rules:
+        /// the discovering civilisation's id, or -1 where nobody has. The save
+        /// file carries this, so a reloaded game knows who got there first and
+        /// does not hand the first-discovery reward out a second time (#202).
+        /// </summary>
+        public static int[] DiscoveredBy(IGame game) =>
+            game.Rules?.Advances is null
+                ? []
+                : Researched(game).Select(research => research.DiscoveredBy).ToArray();
+
+        /// <summary>
+        /// Puts a loaded game's discovery record back. <see cref="SetupTech"/>
+        /// starts every game -- loaded ones included -- with a blank record, so
+        /// the load has to say who discovered what again. Entries past the rules'
+        /// own length are dropped, and an older save with no record simply leaves
+        /// the record blank.
+        /// </summary>
+        public static void RestoreDiscoveredBy(IGame game, int[]? discoveredBy)
+        {
+            if (discoveredBy is null)
+            {
+                return;
+            }
+
+            var research = Researched(game);
+            for (var index = 0; index < research.Length && index < discoveredBy.Length; index++)
+            {
+                research[index].DiscoveredBy = discoveredBy[index];
+            }
+        }
 
         /// <summary>
         /// Whether an advance index is the loaded rules' Philosophy.
@@ -196,9 +228,10 @@ namespace RhyCiv.Engine.Advances
         /// <summary>
         /// What a civilisation that was beaten to Philosophy is told about it:
         /// the discovery happened somewhere, and the discoverers are named only
-        /// once they have been met. Null while nobody has discovered Philosophy,
-        /// for the civilisation that discovered it, and for anybody the record
-        /// has no name for.
+        /// once they have been met. Null while nobody has discovered Philosophy.
+        /// An older save can know the advance without keeping who found it; then
+        /// it is told the advance is known, without anybody being named as the
+        /// discoverer rather than a wrong civilisation taking the credit.
         /// </summary>
         public static string? PhilosophyDiscoveredNotice(this IGame game, Civilization civ)
         {
@@ -209,16 +242,34 @@ namespace RhyCiv.Engine.Advances
             }
 
             var discovererId = Researched(game)[philosophy.Value].DiscoveredBy;
-            if (discovererId < 0 || discovererId == civ.Id ||
-                discovererId >= game.AllCivilizations.Count)
+            if (discovererId >= 0 && discovererId < game.AllCivilizations.Count &&
+                discovererId != civ.Id)
             {
+                var discoverer = game.AllCivilizations[discovererId];
+                return DiplomacyFunctions.HaveMet(civ, discoverer)
+                    ? $"The {discoverer.TribeName} have discovered Philosophy."
+                    : "Philosophy has been discovered in a faraway land.";
+            }
+
+            if (discovererId == civ.Id &&
+                !game.AllCivilizations.Any(other => other.Id != civ.Id &&
+                    HasTech(other, philosophy.Value)))
+            {
+                // The record names the caller and nobody else holds the advance:
+                // they discovered it, and they know it.
                 return null;
             }
 
-            var discoverer = game.AllCivilizations[discovererId];
-            return DiplomacyFunctions.HaveMet(civ, discoverer)
-                ? $"The {discoverer.TribeName} have discovered Philosophy."
-                : "Philosophy has been discovered in a faraway land.";
+            // No name for the caller on the record: either nobody is recorded, or
+            // the record names the caller while somebody else already holds the
+            // advance -- an older save that knew it without keeping who found it.
+            // Say it is known, without naming anybody as the discoverer.
+            if (game.AllCivilizations.Any(other => HasTech(other, philosophy.Value)))
+            {
+                return "Philosophy has been discovered in a faraway land.";
+            }
+
+            return null;
         }
 
         private static void ApplyCivAdvance(IGame game, int advanceIndex, Civilization civilization, AdvanceResearch research,

@@ -11,4 +11,5 @@ public interface IGameData
     int GlobalTempRiseOccured { get; }
     int NoOfTurnsOfPeace { get; }
     int[] CitiesBuiltSoFar { get; set; }
+    int[] Discoverers { get; set; }
 }

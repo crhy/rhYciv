@@ -213,6 +213,10 @@ namespace RhyCiv.Engine
         // Tribe cities data
         public int[] CitiesBuiltSoFar { get; set; } = [];
 
+        // Who discovered each advance first, by advance index; -1 where nobody
+        // has. Legacy saves carry none, so they load with no discoverer named.
+        public int[] Discoverers { get; set; } = [];
+
         // Other data        
         public short[] ActiveCursorXy { get; set; } = [];
         public int[] ClickedXy { get; set; } = [];

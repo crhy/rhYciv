@@ -156,6 +156,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   anywhere else, instead of jumping to whichever unit happens to come first in
   the list. Off by default, so the order Civ II asks in is untouched unless the
   player asks (#170).
+- The first discovery of Philosophy now survives a save and load: the game keeps
+  who discovered each advance first, so reloading does not hand the two free
+  advances out to a second civilisation, and the civilisation that researches
+  Philosophy after another is told it is already known — by name if it has met
+  the discoverer, as a faraway land if not, and without naming anybody when an
+  older save knows the advance but not who found it (#202, #206).
 
 ### Saving and loading
 
