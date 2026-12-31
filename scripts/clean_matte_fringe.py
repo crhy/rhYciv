@@ -48,6 +48,14 @@ DEFAULT_ROOT = REPOSITORY / "RaylibUI" / "FOSSart"
 MAX_GREEN = 45
 MIN_MAGENTA = 90
 
+# The fringe pass is looser than the matte mask above. A part-transparent edge
+# pixel still tinted by the matte, but carrying enough artwork that its green sits
+# above MAX_GREEN, keeps a visible mauve rim (#148: "still some pink mask coming
+# through"). The opaque-leftover pass stays on the strict mask, which is what keeps
+# the violet flags' own cloth (green near 75) out of the fringe test.
+FRINGE_GREEN = 110
+FRINGE_MAGENTA = 30
+
 # Below this a pixel is too faint for the matte in it to be visible, and unmixing
 # it only amplifies noise.
 MIN_VISIBLE_ALPHA = 24
@@ -67,6 +75,14 @@ def matte_mask(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     magenta = np.minimum(red, blue) - green
     return (alpha > MIN_VISIBLE_ALPHA) & (green < MAX_GREEN) & (magenta > MIN_MAGENTA)
+
+
+def fringe_mask(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Part-transparent edge pixels the matte still tints -- the visible rim."""
+    red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    magenta = np.minimum(red, blue) - green
+    return ((alpha > MIN_VISIBLE_ALPHA) & (alpha < 250)
+            & (green < FRINGE_GREEN) & (magenta > FRINGE_MAGENTA))
 
 
 def _shift(mask: np.ndarray, dy: int, dx: int) -> np.ndarray:
@@ -114,17 +130,22 @@ def clean(path: Path) -> tuple[int, int]:
     rgb, alpha = data[..., :3].copy(), data[..., 3].copy()
 
     matte = matte_mask(rgb, alpha)
-    found = int(matte.sum())
+    fringe = fringe_mask(rgb, alpha)
+    solid = matte & (alpha >= 250)
+    found = int(fringe.sum()) + int(solid.sum())
     if found == 0:
         return 0, 0
 
-    # The matte's own colour, measured from the opaque part of it where the
-    # artwork is not mixed in at all.
-    solid = matte & (alpha > 250)
-    matte_colour = np.median(rgb[solid], axis=0) if solid.any() else FALLBACK_MATTE
+    # The matte's own colour. The generation matte is a bright magenta; measuring
+    # it from the opaque part of it works where that part is clean, but edge pixels
+    # blended with dark artwork drag the median down and under-correct the fringe,
+    # so measure the bright end of it and fall back to the known matte colour when
+    # there is nothing bright left to measure.
+    bright = ((alpha > 200) & (rgb[..., 1] < 40)
+              & (np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1] > 120))
+    matte_colour = np.median(rgb[bright], axis=0) if bright.any() else FALLBACK_MATTE
 
     # 1. Fringe: subtract the matte's share out of the blend.
-    fringe = matte & (alpha < 250)
     if fringe.any():
         share = (alpha[fringe] / 255.0)[..., None]
         recovered = np.clip(
@@ -136,13 +157,12 @@ def clean(path: Path) -> tuple[int, int]:
         # the cut faded rather than removed, which is what the pink veils behind
         # the citizens are. Nothing can be recovered from it, so it goes.
         red, green, blue = recovered[:, 0], recovered[:, 1], recovered[:, 2]
-        hopeless = (green < MAX_GREEN) & (np.minimum(red, blue) - green > MIN_MAGENTA)
+        hopeless = (green < FRINGE_GREEN) & (np.minimum(red, blue) - green > FRINGE_MAGENTA)
         indices = np.nonzero(fringe)
         alpha[indices[0][hopeless], indices[1][hopeless]] = 0.0
 
     # 2. Opaque leftovers: background where it is open to the outside, a speck
     #    where it is sealed inside the artwork.
-    solid = matte & (alpha >= 250)
     if solid.any():
         transparent = alpha <= MIN_VISIBLE_ALPHA
         background = solid & reaches_outside(solid, transparent)
@@ -173,7 +193,10 @@ def clean(path: Path) -> tuple[int, int]:
     Image.fromarray(cleaned, "RGBA").save(path, optimize=True)
 
     check = np.asarray(Image.open(path).convert("RGBA")).astype(np.float64)
-    return found, int(matte_mask(check[..., :3], check[..., 3]).sum())
+    check_rgb, check_alpha = check[..., :3], check[..., 3]
+    left = int(fringe_mask(check_rgb, check_alpha).sum())
+    left += int(matte_mask(check_rgb, check_alpha).sum())
+    return found, left
 
 
 def _shift3(image: np.ndarray, dy: int, dx: int) -> np.ndarray:
