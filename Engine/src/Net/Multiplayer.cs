@@ -74,14 +74,6 @@ public sealed class MultiplayerSession : IDisposable
         return new MultiplayerSession(listener.AcceptTcpClientAsync(), listener, port);
     }
 
-    /// <summary>Listen for one rival and wait for them to arrive.</summary>
-    public static MultiplayerSession Host(int port = DefaultPort)
-    {
-        var session = Listen(port);
-        session.AcceptRival();
-        return session;
-    }
-
     /// <summary>Join a game being hosted at an address.</summary>
     public static MultiplayerSession Join(string address, int port = DefaultPort)
     {
