@@ -657,9 +657,14 @@ namespace RhyCiv.Engine.UnitActions
             {
                 var remainingHitpointRatio = Math.Max(0d, attacker.RemainingHitpoints) / attacker.HitpointsBase;
                 var damageLimitedMovement = (int)Math.Round(attacker.MaxMovePoints * remainingHitpointRatio);
+                // Civ II floors ground movement at 1 MP and sea at 2 once damaged,
+                // not at the MovementMultiplier. Flooring ground at the multiplier
+                // kept a hurt raider at full attack strength for its next swing, so
+                // one Deity horseman could two-shot two fortified city defenders in
+                // a single turn without stopping to heal (#75).
                 var minimumMovement = attacker.Domain == UnitGas.Sea
                     ? Math.Min(attacker.MaxMovePoints, game.Rules.Cosmic.MovementMultiplier * 2)
-                    : Math.Min(attacker.MaxMovePoints, game.Rules.Cosmic.MovementMultiplier);
+                    : Math.Min(attacker.MaxMovePoints, 1);
 
                 damageLimitedMovement = Math.Max(minimumMovement, damageLimitedMovement);
                 movementLost = Math.Max(movementLost, attacker.MaxMovePoints - damageLimitedMovement);

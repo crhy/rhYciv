@@ -56,7 +56,9 @@ internal class MockGame : IGame
         TilesRefreshedFor.Add((tiles, civilizationId));
     }
 
-    public double MaxDistance => throw new NotImplementedException();
+    // Cities read this for corruption and distance-factor maths; the other mocks
+    // settle on 100, so a shrinking city in a mock game has a value to read.
+    public double MaxDistance { get; set; } = 100.0;
 
     /// <summary>The difficulty, which reputation and corruption both read.</summary>
     public int Difficulty { get; set; } = 1;
