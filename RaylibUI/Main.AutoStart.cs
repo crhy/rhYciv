@@ -585,7 +585,7 @@ namespace RaylibUI
         /// Founds <paramref name="wanted"/> cities for the human player, reporting each
         /// step so an unhandled exception can be pinned to the city it happened on.
         /// </summary>
-        private static void RunCityFoundingHarness(Game game, RunGame.GameScreen screen, int wanted)
+        private void RunCityFoundingHarness(Game game, RunGame.GameScreen screen, int wanted)
         {
             var civ = game.GetPlayerCiv;
             Model.Core.Cities.City? last = null;
@@ -744,11 +744,52 @@ namespace RaylibUI
 
             // With the last settler spent nobody is awaiting orders, so the player's
             // next act is to end the turn. RHYCIV_TEST_TURNS=N runs that many.
+            //
+            // One turn per step of the frame loop rather than all of them here. The
+            // crashes #132 collects end while the other civilisations are playing and
+            // the map view is being rebuilt around them, which needs frames to be
+            // drawn between the turns; run in the constructor they all happen before
+            // the first frame exists, so the animation queue is filled and drained
+            // with the map never composed and the reported condition is never reached.
             var turns = int.TryParse(Environment.GetEnvironmentVariable("RHYCIV_TEST_TURNS"), out var t)
                 ? t
                 : 0;
-            for (var i = 0; i < turns; i++)
+            ScheduleTestTurns(game, civ, turns);
+        }
+
+        /// <summary>
+        /// Ends <paramref name="turns"/> turns from the frame loop, one per step, so
+        /// the map is drawn between them the way it is while the player watches the
+        /// other civilisations play (#132).
+        /// </summary>
+        private void ScheduleTestTurns(Game game, Model.Core.Civilization civ, int turns)
+        {
+            ScheduleTestTurns(game, civ, turns, (delay, step) => Schedule("TEST_TURNS", delay, step),
+                TimeSpan.FromMilliseconds(120));
+        }
+
+        /// <summary>
+        /// The same schedule with the frame loop's timer handed in, so a test can run
+        /// it without a window.
+        /// </summary>
+        internal static void ScheduleTestTurns(Game game, Model.Core.Civilization civ, int turns,
+            Action<TimeSpan, Action> schedule, TimeSpan delay)
+        {
+            if (turns <= 0)
             {
+                return;
+            }
+
+            var ended = 0;
+
+            void Step()
+            {
+                if (ended >= turns)
+                {
+                    return;
+                }
+
+                ended++;
                 Console.WriteLine($"test-city: ending turn {game.TurnNumber}");
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 if (game.ProcessEndOfTurn())
@@ -779,7 +820,11 @@ namespace RaylibUI
                     .Where(t => t != null).ToList();
                 Console.WriteLine($"test-city:   world: {squares.Count(t => t.Improvements.Count > 0)} improved, " +
                                   $"{RhyCiv.Engine.PollutionFunctions.PollutedSquares(game).Count} polluted");
+
+                schedule(delay, Step);
             }
+
+            schedule(delay, Step);
         }
 
         // RHYCIV_AUTOCLICK="First Button,Second Button" presses one named button on
