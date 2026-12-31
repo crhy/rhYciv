@@ -53,8 +53,13 @@ public class ImprovementsBox : Listbox
             {
                 Elements = [new ListboxGroupElement { Icon = icon, ScaleIcon = iconScale, Xoffset = (int)(3 * cityWindow.Scale) },
                             new ListboxGroupElement { Text = improvement.Name, Xoffset = iconWidth + (int)(8 * cityWindow.Scale) },
-                            new ListboxGroupElement { Icon = active.PicSources["gold,large"][0],
-                                                      ScaleIcon = 12f / 14f * cityWindow.Scale, Xoffset = (int)(149 * cityWindow.Scale) }],
+                            // The painted gold medallion fitted to the row's own band,
+                            // not the 14-pixel flat yellow ellipse of the ICONS sheet
+                            // (#198). FitIconToCell rather than a multiplier tuned to
+                            // one source resolution, as ListboxGroupElement describes.
+                            new ListboxGroupElement { Icon = active.ResourceImages.First(i => i.Name == "Gold").LargeImage,
+                                                      Width = (int)(12 * cityWindow.Scale), Height = (int)(12 * cityWindow.Scale),
+                                                      FitIconToCell = true, Xoffset = (int)(149 * cityWindow.Scale) }],
                 Height = (int)(12 * cityWindow.Scale)
             };
             groups.Add(group);
