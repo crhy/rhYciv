@@ -269,13 +269,11 @@ namespace RhyCiv.Engine.UnitActions
         /// <summary>
         /// Buys a unit. The diplomat is spent doing it, as Civ II spends one.
         /// <para>
-        /// Civ II also spends the bought unit's turn: it has just changed sides,
-        /// not been given fresh orders, so it cannot be moved until the next turn.
-        /// That is the parity default. The "use a bought unit right away" advanced
-        /// setting is the player asking for the other rule, in which the unit is
-        /// handed a full day's move points and can be ordered around the square
-        /// it was bought on -- which is what stops an enemy unit that was waiting
-        /// for the turn to end from getting in first.
+        /// The bought unit arrives with a full day's move and can be ordered about
+        /// the square it was bought on: as soon as the diplomat buys a troop it is
+        /// available to use instantly (#196). An enemy unit that was waiting for the
+        /// turn to end cannot get in first, and whatever day the unit had left under
+        /// its old owner is handed over rather than spent.
         /// </para>
         /// </summary>
         public static bool BribeUnit(IGame game, Unit diplomat, Unit target)
@@ -298,7 +296,8 @@ namespace RhyCiv.Engine.UnitActions
             target.HomeCity = null;
             target.NeedsSupport = false;
             target.Order = (int)OrderType.NoOrders;
-            target.MovePointsLost = Settings.BoughtUnitsMoveAtOnce ? 0 : target.MaxMovePoints;
+            // The day it arrives with is the day it can be ordered about (#196).
+            target.MovePointsLost = 0;
             buyer.Units.Add(target);
 
             game.Players[loser.Id].UnitLost(target, diplomat);

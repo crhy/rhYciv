@@ -16,8 +16,7 @@ namespace RaylibUI.RunGame.Commands;
 /// All of them are off until they are asked for, and all are remembered
 /// between sessions, so turning the cheat menu on once is enough. The rules
 /// are the ones that change the game itself -- pollution left on the map long
-/// enough will start changing terrain, a unit bought through diplomacy can
-/// be moved the turn it is bought, and giving the units in one area their
+/// enough will start changing terrain, and giving the units in one area their
 /// orders together changes the order the game walks the army in -- so none
 /// is something to have happen to somebody who has not chosen it.
 /// </para>
@@ -42,7 +41,7 @@ public class AdvancedSettings(GameScreen gameScreen) : IGameCommand
             checkboxStates: (List<bool>)
             [
                 Settings.GlobalWarmingEnabled, Settings.CheatMenuEnabled, Settings.EditorMenuEnabled,
-                Settings.BoughtUnitsMoveAtOnce, Settings.NearbyUnitsFirstEnabled,
+                Settings.NearbyUnitsFirstEnabled,
                 Settings.MapOverlayNotificationsEnabled, false,
                 Settings.InterfaceFont == InterfaceFontStyle.Classic
             ]);
@@ -50,7 +49,7 @@ public class AdvancedSettings(GameScreen gameScreen) : IGameCommand
 
     private void DialogClick(string button, int _, IList<bool>? checkboxes, IDictionary<string, string>? _2)
     {
-        if (button != Labels.Ok || checkboxes is not { Count: >= 8 })
+        if (button != Labels.Ok || checkboxes is not { Count: >= 7 })
         {
             return;
         }
@@ -58,7 +57,7 @@ public class AdvancedSettings(GameScreen gameScreen) : IGameCommand
         // Not a setting so much as a button that looks like one: ticking it puts
         // the tutorial back for somebody who wants to see it again, and it is
         // unticked the next time this dialog opens because it has already happened.
-        if (checkboxes[6])
+        if (checkboxes[5])
         {
             Settings.ForgetTutorials();
         }
@@ -67,9 +66,9 @@ public class AdvancedSettings(GameScreen gameScreen) : IGameCommand
                            Settings.EditorMenuEnabled != checkboxes[2];
 
         Settings.SetAdvancedSettings(checkboxes[0], checkboxes[1], checkboxes[2],
-            checkboxes[3], checkboxes[4], checkboxes[5]);
+            checkboxes[3], checkboxes[4]);
 
-        var classicSerif = checkboxes[7];
+        var classicSerif = checkboxes[6];
         var fontChanged = Settings.InterfaceFont == InterfaceFontStyle.Classic != classicSerif;
 
         Settings.SetInterfaceFont(classicSerif ? InterfaceFontStyle.Classic : InterfaceFontStyle.Sans);

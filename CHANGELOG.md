@@ -204,9 +204,10 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Rules
 
-- Ticking "Use a bought unit right away" in Advanced Settings lets a unit bought
-  through diplomacy be moved in the same turn it was bought. Unticked, Civ II's
-  rule stands and the bought unit's turn is already over (#196).
+- A unit bought through diplomacy is available to use instantly: as soon as the
+  diplomat buys a troop it arrives with a full day's move and can be ordered about
+  the square it was bought on, so an enemy unit waiting for the turn to end cannot
+  get in first. The agent is still spent on the job, as Civ II spends it (#196).
 
 ### Scripting
 

@@ -373,7 +373,6 @@ Enter closest city screen
 Global warming
 Cheat menu
 Editor menu
-Use a bought unit right away
 Give nearby units their orders together
 Map overlay notifications
 Show the tutorial advice again
