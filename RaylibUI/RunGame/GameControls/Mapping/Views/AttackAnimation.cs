@@ -46,10 +46,11 @@ internal class AttackAnimation : BaseGameView
                     .ToList());
             }
 
-            // Every 2nd combat round rather than every 5th: the same real rounds
-            // drive the exchange, but the health bars and the battle read finer
-            // and the whole thing lasts longer at the 45ms redraw.
-            explosion += 2;
+            // Every combat round drives the exchange, not every second one: the
+            // health bars move one round at a time instead of jumping two, the
+            // battle textures play round after round with no gap, and the whole
+            // thing lasts twice as long at the 45ms redraw.
+            explosion += 1;
         }
 
         ShowTheFallen(gameScreen, args, active, game);
