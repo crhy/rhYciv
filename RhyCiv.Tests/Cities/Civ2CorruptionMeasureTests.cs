@@ -83,15 +83,16 @@ public class Civ2CorruptionMeasureTests
         return (game, civ, map);
     }
 
-    private static (Mock<IGame> game, City city) MeasureCity(int terrainTrade, bool flat = false)
+    private static (Mock<IGame> game, City city) MeasureCity(int terrainTrade, bool flat = false,
+        int capitalCol = CapitalCol, int capitalRow = CapitalRow, int measureCol = MeasureCol, int measureRow = MeasureRow)
     {
         var (game, civ, map) = SetupMeasure(flat);
 
-        var capital = new City { Owner = civ, Location = map.Tile[CapitalCol, CapitalRow], Size = 1 };
+        var capital = new City { Owner = civ, Location = map.Tile[capitalCol, capitalRow], Size = 1 };
         capital.AddImprovement(new Improvement { Type = 1, Effects = { [Effects.Capital] = 0 } });
         civ.Cities.Add(capital);
 
-        var tile = map.Tile[MeasureCol, MeasureRow];
+        var tile = map.Tile[measureCol, measureRow];
         tile.Terrain.Food = 2;
         tile.Terrain.Shields = 4;
         tile.Terrain.Trade = terrainTrade;
@@ -141,6 +142,31 @@ public class Civ2CorruptionMeasureTests
     public void Carmarthen_TradeSixteen_CorruptsToOne_FlatMap()
     {
         var (game, city) = MeasureCity(15, flat: true);
+        city.CalculateOutput(5, game.Object); // Republic
+        Assert.Equal(16, city.TileTrade);
+        Assert.Equal(1, city.Corruption);
+    }
+
+    // rhYciv#127 follow-up (the seam left open by f227b): tile X is stored
+    // doubled, so a round map's wrap width is XDimMax = 2 * XDim, not XDim.
+    // A capital at column 38 and a city at column 2 are four columns apart
+    // ACROSS the seam -- the same doubled 8-by-6 offset as Kells and
+    // Carmarthen -- and must corrupt the same. The old code measured
+    // min(72, 40 - 72) = -32, reading the pair as 16 squares away: trade 16
+    // corrupted by 4, the very figure the issue reported.
+    [Fact]
+    public void Kells_TradeTen_CorruptsToZero_AcrossTheWrapSeam()
+    {
+        var (game, city) = MeasureCity(9, capitalCol: 38, capitalRow: 4, measureCol: 2, measureRow: 10);
+        city.CalculateOutput(5, game.Object); // Republic
+        Assert.Equal(10, city.TileTrade);
+        Assert.Equal(0, city.Corruption);
+    }
+
+    [Fact]
+    public void Carmarthen_TradeSixteen_CorruptsToOne_AcrossTheWrapSeam()
+    {
+        var (game, city) = MeasureCity(15, capitalCol: 38, capitalRow: 4, measureCol: 2, measureRow: 10);
         city.CalculateOutput(5, game.Object); // Republic
         Assert.Equal(16, city.TileTrade);
         Assert.Equal(1, city.Corruption);

@@ -24,7 +24,10 @@ namespace RhyCiv.Engine.MapObjects
             }
             var diffX = Math.Abs(startTile.X - tile.X);
             var diffY = startTile.Y - tile.Y;
-            return Math.Sqrt(Math.Pow(Math.Min(diffX, startTile.Map.XDim - diffX), 2) + Math.Pow(diffY, 2));
+            // Tile X is stored doubled (0..2*XDim-1), so the wrap width in the
+            // same unit is XDimMax = 2 * XDim; using XDim here measured cities
+            // across the seam with the wrong width (rhYciv#127 follow-up).
+            return Math.Sqrt(Math.Pow(Math.Min(diffX, startTile.Map.XDimMax - diffX), 2) + Math.Pow(diffY, 2));
         }
     }
 }

@@ -30,7 +30,7 @@ looked at.
 | Base trade from squares | verified | Cardiff, Kells, Carmarthen |
 | Trade route: standing bonus | pinned by tests, one gap | formula from two sources + Cardiff; the figure is fixed by `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs`; the +1/+2 asymmetry is still open |
 | Trade route: delivery payment | **unverified** | still Civ I's formula |
-| Corruption | **wrong** | Kells 2 vs 0, Carmarthen 4 vs 1; distance term suspect |
+| Corruption | verified | distance term fixed per the Apolyton sources; the measured Kells/Carmarthen pair agrees, pinned by `RhyCiv.Tests/Cities/Civ2CorruptionMeasureTests.cs` |
 | Waste | **unverified** | never compared |
 | Happiness split and disorder | verified | Kells' Happiness Analysis, after the wonder fix |
 | Martial law, luxuries, difficulty in happiness | **unverified** | only one city, one configuration |
@@ -355,11 +355,11 @@ the moment the screenshots were taken, which is what made this comparable at all
 | base trade | 10 | 10 | ✓ |
 | improvements | Temple, Michelangelo's Chapel | same | ✓ |
 | happiness | 6 content, 2 specialists, no disorder | same | ✓ |
-| corruption | 0 | 2 | ✗ |
+| corruption | 0 | 0 | ✓ |
 | **Carmarthen** — food / eaten / surplus | 18 / 14 / 4 | 18 / 14 / 4 | ✓ |
 | shields / support / production | 8 / 2 / 6 | 8 / 2 / 6 | ✓ |
 | base trade | 14 | 14 | ✓ |
-| route / corruption | +2 / 1 | +1 / 4 | ✗ |
+| route / corruption | +2 / 1 | +1 / 1 | route open, corruption ✓ |
 
 Cardiff now agrees with Civ II on **every figure its city screen shows**. That is
 the first city to do so, and it is worth saying plainly because it means the
@@ -369,24 +369,18 @@ one real city in a real position.
 
 ### What is left, in order
 
-1. **Corruption.** Kells 2 against 0, Carmarthen 3 against 1, Cardiff 0 against 0.
-   Kells and Carmarthen are the *same* distance from the capital — both four
-   columns and six rows away — so the two games can be compared directly at one
-   distance. Civ II gives Kells, with 10 trade, no corruption at all, and
-   Carmarthen, with 16, exactly one. That brackets Civ II's rate at this distance
-   between 1/16 and 1/10 of trade. This game's rate is about one fifth. Working
-   back through the documented formula, `trade × min(32, distance) × 15/(4+gov) /
-   100`, Civ II is behaving as though the distance were between 3.75 and 6 where
-   this game computes something between 12 and 17.
+Corruption is fixed: the distance term no longer carries `Map.ScaleFactor`,
+`ComputeDistanceFactor` feeds the sourced DistanceFactor — half of
+`Utilities.DistanceTo` in Civ II map squares (tile X is stored doubled), plus the
+difficulty term only under Anarchy and Despotism — and the TenTen factors are keyed
+to the sourced table (corruption Republic 15/8, rhYciv#6). The measured pair follows
+exactly: Kells, with 10 trade, corrupts 0; Carmarthen, with 16, corrupts 1, pinned by
+`RhyCiv.Tests/Cities/Civ2CorruptionMeasureTests.cs` on round and flat maps. The
+round-map wrap seam f227b left open is fixed too: tile X is doubled, so the wrap
+width is `XDimMax`, and a city four columns across the seam corrupts like the
+same-distance pair.
 
-   The suspect is `CityExtensions.ComputeDistanceFactor`, which measures a
-   straight-line distance on the *stored* column numbers and then multiplies by
-   `Map.ScaleFactor` (`XDim * YDim / 4000`). No source consulted so far has a map
-   scale term in it at all. **Do not change this without a source**: the formula
-   already carries an Apolyton citation and the last person to reason about
-   corruption from first principles here got it wrong.
-
-2. **The asymmetric trade route.** Cardiff's route pays +1 and Carmarthen's pays
+1. **The asymmetric trade route.** Cardiff's route pays +1 and Carmarthen's pays
    +2, from the same pair of cities. The sourced formula is symmetric in T1 and
    T2 and the source states plainly that both cities receive the same amount, so
    something not in it is at work. Carmarthen's line carries a trailing `+` that
@@ -404,7 +398,7 @@ one real city in a real position.
    in Civ II, each city's base trade read from its Citizens header, is what
    would settle it.**
 
-3. **The delivery bonus**, which remains Civ I's and unmeasured.
+2. **The delivery bonus**, which remains Civ I's and unmeasured.
 
 ### Whales were worth a shield and an arrow too little
 

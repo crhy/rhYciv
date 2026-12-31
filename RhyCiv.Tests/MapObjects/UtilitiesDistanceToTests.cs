@@ -51,6 +51,18 @@ public class UtilitiesDistanceToTests
         Assert.Equal(10d, distance);
     }
 
+    // rhYciv#127 follow-up: tile X is stored doubled (0..2*XDim-1), so the round
+    // map's wrap width is XDimMax = 2*XDim, not XDim. A tile 50 doubled units
+    // east of the capital on a 40-column map is 30 units away across the seam
+    // (80 - 50), not 10 -- the old code measured min(50, 40 - 50) = -10.
+    [Fact]
+    public void RoundMapWrapsAcrossTheSeamAtTheDoubledWidth()
+    {
+        var roundMap = MapOf(false);
+        var distance = Utilities.DistanceTo(TileAt(0, 0, roundMap), TileAt(50, 0, roundMap));
+        Assert.Equal(30d, distance);
+    }
+
     [Fact]
     public void SameTileIsZeroOnBothMapKinds()
     {
