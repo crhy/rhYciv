@@ -226,6 +226,15 @@ namespace RaylibUI
                 diploScreen.RunCommand(CommandIds.Diplomacy);
             }
 
+            // RHYCIV_TEST_FINDCITY=1 opens the City Status advisor, so its columns
+            // and their headers can be looked at without playing to the key that
+            // opens it.
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RHYCIV_TEST_FINDCITY"))
+                && _activeScreen is RunGame.GameScreen cityStatusScreen)
+            {
+                cityStatusScreen.RunCommand(CommandIds.FindCity);
+            }
+
             // RHYCIV_TEST_POPUP=NAME[,NAME...] pops the named GAME.TXT dialog(s)
             // right after start, with placeholder text, so prompt layout can be
             // reviewed without playing to the event that triggers it.
