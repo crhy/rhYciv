@@ -493,7 +493,7 @@ namespace RhyCiv.Engine
         /// players expand first and improve afterwards; below this they are still
         /// expanding.
         /// </summary>
-        private const int CitiesBeforeWorkingTheLand = 4;
+        internal const int CitiesBeforeWorkingTheLand = 4;
 
         private UnitAction? SettlerAction(Unit unit, Tile currentTile)
         {
@@ -561,43 +561,12 @@ namespace RhyCiv.Engine
 
         /// <summary>
         /// What a worker would do to this square, or nothing if it is finished.
-        /// <para>
-        /// The order is Civ II's own sense of priorities: clear the pollution, then
-        /// irrigate, mine and road. An improvement in an exclusive group that the
-        /// square already carries something from is skipped -- mining a square that
-        /// is already irrigated replaces the irrigation, and a worker that did that
-        /// would spend the rest of the game undoing itself.
-        /// </para>
+        /// The priority order and the exclusive-group rule live in
+        /// <see cref="TerrainImprovementFunctions.PickWork"/>, which the AI
+        /// script interface uses as well.
         /// </summary>
-        private TerrainImprovement? WorkFor(Unit unit, Tile tile, bool cleanOnly)
-        {
-            int[] wanted = cleanOnly
-                ? [ImprovementTypes.Pollution]
-                : [ImprovementTypes.Pollution, ImprovementTypes.Irrigation, ImprovementTypes.Mining,
-                   ImprovementTypes.Road];
-
-            foreach (var id in wanted)
-            {
-                if (!game.TerrainImprovements.TryGetValue(id, out var improvement))
-                {
-                    continue;
-                }
-
-                if (!improvement.Negative && improvement.ExclusiveGroup > 0 &&
-                    tile.Improvements.Any(existing => existing.Group == improvement.ExclusiveGroup &&
-                                                      existing.Improvement != improvement.Id))
-                {
-                    continue;
-                }
-
-                if (TerrainImprovementFunctions.CanImprovementBeBuiltHere(tile, improvement, unit.Owner).Enabled)
-                {
-                    return improvement;
-                }
-            }
-
-            return null;
-        }
+        private TerrainImprovement? WorkFor(Unit unit, Tile tile, bool cleanOnly) =>
+            TerrainImprovementFunctions.PickWork(game, unit, tile, cleanOnly);
 
         /// <summary>
         /// A step towards the nearest square of the civilisation's own land that

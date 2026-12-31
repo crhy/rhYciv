@@ -50,11 +50,15 @@ ai.RegisterEvent(AiEvent.Unit_Orders_Needed, function(ai, data)
     
 
     if unit.type.role == AiRoleType.Settle then
-        local isCityRadius = ai.GetNearestCity(currentTile, true)
-    
-        if isCityRadius then
-            --TODO terrain improvements
-        else
+        -- Work the land around the cities: pollution, irrigation, mining,
+        -- roads, and a step towards squares that want work. Outside a city
+        -- radius the settler keeps looking for a city site instead.
+        local work = ai.TerrainWork(unit)
+        if work then
+            return work
+        end
+
+        if not ai.GetNearestCity(currentTile, true) then
             return ai.CheckFertility(currentTile, unit)
         end
     end

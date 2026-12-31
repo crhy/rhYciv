@@ -17,6 +17,11 @@ namespace RhyCiv.Engine.Scripting.UnitActions;
 public class BuildImprovementAction(Unit baseUnit, TerrainImprovement improvement, Game game)
     : FullTurnAction(baseUnit, "BuildImprovement", game)
 {
+    /// <summary>
+    /// The improvement this action sets the unit to work on.
+    /// </summary>
+    public TerrainImprovement Improvement { get; } = improvement;
+
     protected override void DoAction()
     {
         BaseUnit.TransferConstructionProgress(improvement);

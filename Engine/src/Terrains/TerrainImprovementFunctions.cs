@@ -10,6 +10,7 @@ using Model.Core.Advances;
 using Model.Core.Cities;
 using Model.Core.GameRules;
 using Model.Core.Mapping;
+using Model.Core.Units;
 
 namespace RhyCiv.Engine.Terrains
 {
@@ -127,6 +128,48 @@ namespace RhyCiv.Engine.Terrains
             return new UnitActionAssessment(true);
         }
         
+        /// <summary>
+        /// What a worker would do to this square, or nothing if it is finished.
+        /// <para>
+        /// The order is Civ II's own sense of priorities: clear the pollution, then
+        /// irrigate, mine and road (a road already laid is upgraded to a railroad
+        /// once the tech is had, because the two are levels of one improvement).
+        /// An improvement in an exclusive group that the square already carries
+        /// something from is skipped -- mining a square that is already irrigated
+        /// replaces the irrigation, and a worker that did that would spend the rest
+        /// of the game undoing itself.
+        /// </para>
+        /// </summary>
+        public static TerrainImprovement? PickWork(Game game, Unit unit, Tile tile, bool cleanOnly)
+        {
+            int[] wanted = cleanOnly
+                ? [ImprovementTypes.Pollution]
+                : [ImprovementTypes.Pollution, ImprovementTypes.Irrigation, ImprovementTypes.Mining,
+                   ImprovementTypes.Road];
+
+            foreach (var id in wanted)
+            {
+                if (!game.TerrainImprovements.TryGetValue(id, out var improvement))
+                {
+                    continue;
+                }
+
+                if (!improvement.Negative && improvement.ExclusiveGroup > 0 &&
+                    tile.Improvements.Any(existing => existing.Group == improvement.ExclusiveGroup &&
+                                                      existing.Improvement != improvement.Id))
+                {
+                    continue;
+                }
+
+                if (CanImprovementBeBuiltHere(tile, improvement, unit.Owner).Enabled)
+                {
+                    return improvement;
+                }
+            }
+
+            return null;
+        }
+
         public static Dictionary<int, TerrainImprovement> GetStandardImprovements(Rules rules)
         {
             return new List<TerrainImprovement>

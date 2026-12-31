@@ -5,6 +5,7 @@ using System.Text;
 using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.MapObjects;
 using RhyCiv.Engine.Scripting.UnitActions;
+using RhyCiv.Engine.Terrains;
 using RhyCiv.Engine.UnitActions;
 using RhyCiv.Engine.Units;
 using Model.Constants;
@@ -130,6 +131,110 @@ public class AiInterface(Game game, Civilization civilization, int playerDifficu
         
         // Current location is best, build a city here
         return new BuildCityAction(baseUnit,game);
+    }
+
+    /// <summary>
+    /// What a settler or engineer should do with the square it stands on: clear
+    /// pollution wherever it is found, then irrigate, mine and road it (a road
+    /// becomes a railroad once the tech is had). Once the civilisation is past
+    /// its first cities and the square itself is finished, it takes a step
+    /// towards the nearest square of its own land that wants work, staying away
+    /// from enemies. Null when there is nothing worth doing.
+    /// <para>
+    /// This is the worker half of the engine's own settler heuristic
+    /// (<c>AiPlayer.SettlerAction</c>), offered to scripts so the default AI can
+    /// improve its land instead of only founding cities and wandering.
+    /// </para>
+    /// </summary>
+    /// <param name="unit">The settler or engineer unit</param>
+    /// <returns>A build-improvement or move action, or null</returns>
+    public UnitAction? TerrainWork(UnitApi unit)
+    {
+        var baseUnit = unit.BaseUnit;
+        var tile = baseUnit.CurrentLocation;
+        if (tile == null || tile.CityHere != null || baseUnit.Building != 0)
+        {
+            return null;
+        }
+
+        // Pollution is cleaned wherever it is found, however early it is.
+        var cleanUp = TerrainImprovementFunctions.PickWork(game, baseUnit, tile, cleanOnly: true);
+        if (cleanUp != null)
+        {
+            return new BuildImprovementAction(baseUnit, cleanUp, game);
+        }
+
+        // Civ II's computer players expand first and improve afterwards.
+        if (civ.Cities.Count < AiPlayer.CitiesBeforeWorkingTheLand)
+        {
+            return null;
+        }
+
+        var work = TerrainImprovementFunctions.PickWork(game, baseUnit, tile, cleanOnly: false);
+        if (work != null)
+        {
+            return new BuildImprovementAction(baseUnit, work, game);
+        }
+
+        return StepTowardWork(baseUnit, tile);
+    }
+
+    /// <summary>
+    /// A step towards the nearest square of the civilisation's own land that
+    /// wants work. Without it a worker only ever improves squares it happens to
+    /// be standing on, which for a wandering settler is next to none of them.
+    /// </summary>
+    private UnitAction? StepTowardWork(Unit unit, Tile currentTile)
+    {
+        var target = civ.Cities
+            .Where(city => city.Location != null)
+            .SelectMany(city => city.Location.CityRadius())
+            .Where(tile => tile != null && tile != currentTile && tile.CityHere == null &&
+                           tile.Type != TerrainType.Ocean && !tile.Terrain.Impassable &&
+                           IsSafeTile(unit, tile) &&
+                           !tile.UnitsHere.Any(other => other.Owner == unit.Owner && other.Building != 0) &&
+                           TerrainImprovementFunctions.PickWork(game, unit, tile, cleanOnly: false) != null)
+            .OrderBy(tile => Utilities.DistanceTo(currentTile, tile))
+            .FirstOrDefault();
+
+        if (target == null)
+        {
+            return null;
+        }
+
+        var step = MovementFunctions.GetPossibleMoves(currentTile, unit)
+            .Where(tile => IsSafeTile(unit, tile))
+            .Where(tile => tile.Type != TerrainType.Ocean && !tile.Terrain.Impassable)
+            .OrderBy(tile => Utilities.DistanceTo(tile, target))
+            .FirstOrDefault();
+
+        if (step == null || Utilities.DistanceTo(step, target) >= Utilities.DistanceTo(currentTile, target))
+        {
+            return null;
+        }
+
+        return new MoveAction(unit, step, game);
+    }
+
+    /// <summary>
+    /// No enemy unit or city on the square or beside it, the way the engine's
+    /// own settler heuristic judges a square safe for a non-combat unit.
+    /// </summary>
+    private static bool IsSafeTile(Unit unit, Tile tile)
+    {
+        if (tile.UnitsHere.Any(other => other.Owner != unit.Owner))
+        {
+            return false;
+        }
+
+        if (tile.CityHere != null && tile.CityHere.Owner != unit.Owner)
+        {
+            return false;
+        }
+
+        return !tile.Neighbours().Any(neighbour =>
+            neighbour.UnitsHere.Any(other => other.Owner != unit.Owner) ||
+            (neighbour.CityHere != null && neighbour.CityHere.Owner != unit.Owner));
     }
 
     /// <summary>

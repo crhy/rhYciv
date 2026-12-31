@@ -240,6 +240,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 - A barbarian that turns up on its own with an enemy in reach now backs away
   from that enemy instead of walking into it; barbarians that have company still
   gather into a horde as before (#7).
+- The default AI's settlers and engineers now work their land the way Civ II's
+  do: pollution is cleared wherever it is found, then the squares beside water
+  are irrigated, the terrain's mines are worked, the rest are roaded, and roads
+  become railroads once the tech is had; a worker with nothing left on its own
+  square steps towards the nearest square of its civilisation's own land that
+  wants work, and the empire still expands before it improves (#7).
 
 ### Map
 

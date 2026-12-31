@@ -114,7 +114,8 @@ namespace RhyCiv.Engine.MapObjects
 
             foreach (var civId in civsVisibleTo)
             {
-                var seenImprovement = tile.PlayerKnowledge![civId]!.Improvements;
+                var seenImprovement = tile.PlayerKnowledge?[civId]?.Improvements;
+                if (seenImprovement == null) continue;
                 var ex = seenImprovement.FirstOrDefault(i => i.Improvement == improvement.Id);
                 if (ex is not null)
                 {
