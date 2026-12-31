@@ -1094,8 +1094,8 @@ namespace RhyCiv.UI.Classic.ImageLoader
         /// <summary>
         /// Fits a square painting into a tile-sized transparent canvas, centred
         /// and nudged up a little so it reads as an object standing on the
-        /// ground. <paramref name="widthFrac"/> and <paramref name="heightFrac"/>
-        /// bound its footprint as fractions of the tile.
+        /// ground. The width and height fractions bound its footprint as
+        /// fractions of the tile.
         /// </summary>
         /// <summary>
         /// How far above centre a special-resource cutout sits, as a fraction of

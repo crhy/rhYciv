@@ -1083,7 +1083,7 @@ public static class ImageUtils
     }
 
     /// <summary>
-    /// Scale location & dimensions of a rectangle
+    /// Scale location and dimensions of a rectangle
     /// </summary>
     /// <param name="rect">Rectangle to be scaled</param>
     /// <param name="scale">Scale factor</param>

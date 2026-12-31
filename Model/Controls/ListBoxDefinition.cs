@@ -32,7 +32,7 @@ public class ListboxDefinition
     public bool Selectable { get; set; } = true;
 
     /// <summary>
-    /// Shift icons left<->right.
+    /// Shift icons left&lt;-&gt;right.
     /// </summary>
     public bool ImageShift { get; set; } = false;
 

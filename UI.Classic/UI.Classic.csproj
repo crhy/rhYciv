@@ -2,6 +2,10 @@
 
     <PropertyGroup>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- Multi-targeted for the Android port (crhy/rhYciv#116); net9.0 stays the desktop target. -->
+        <TargetFramework></TargetFramework>
+                <TargetFrameworks>net9.0;net9.0-android</TargetFrameworks>
+      <GenerateDocumentationFile>false</GenerateDocumentationFile>
     </PropertyGroup>
 
     <ItemGroup>

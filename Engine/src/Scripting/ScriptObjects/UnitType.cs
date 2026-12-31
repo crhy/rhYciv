@@ -71,7 +71,6 @@ public class UnitType(UnitDefinition unitDefinition, Game game)
     /// <summary>
     /// Returns the number of attacks available per turn of the unit type (from the 'Attacks per turn' patch).
     /// </summary>
-    /// <param name="???"></param>
     public int attacksPerTurn
     {
         get => unitDefinition.AttackPerTurn;
@@ -81,7 +80,6 @@ public class UnitType(UnitDefinition unitDefinition, Game game)
     /// <summary>
     /// Returns the 'build transport site' settings of the unit type (bitmask).
     /// </summary>
-    /// <param name="???"></param>
     /// <returns></returns>
     public int buildTransport
     {

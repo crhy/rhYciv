@@ -88,7 +88,6 @@ public static class DiplomacyFunctions
     /// screen that asks what the treaty is would otherwise sign one, and a report
     /// asked twice would not be the same report twice. This is the read-only half
     /// of the same accessor, spelled the way the Lua treaty proxy already reads
-    /// (<see cref="TreatiesProxy"/>).
     /// </para>
     /// </summary>
     public static Relation? StandingBetween(Civilization from, Civilization to) =>
@@ -494,7 +493,7 @@ public static class DiplomacyFunctions
     /// knowledge of geography with you". There is something real to exchange because
     /// each civilisation sees the map as its own memory of it --
     /// <see cref="Tile.PlayerKnowledge"/> holds one record per civilisation per
-    /// square, and <see cref="City.WhoKnowsAboutIt"/> one flag per city -- so the
+    /// square, and <c>City.WhoKnowsAboutIt</c> one flag per city -- so the
     /// ground one side walked and the other never reached is worth trading.
     /// </para>
     /// <para>
@@ -516,7 +515,7 @@ public static class DiplomacyFunctions
     /// <summary>
     /// What each side would get out of the trade, without making the trade. The
     /// Foreign Ministry quotes these numbers before the player commits, and
-    /// <see cref="AvailableProposals"/> offers the trade only when both are above
+    /// <see cref="DiplomacyFunctions.AvailableProposals(IGame, Civilization, Civilization)"/> offers the trade only when both are above
     /// zero.
     /// </summary>
     public static (int toA, int toB) MapsEachSideWouldGain(IGame game, Civilization a, Civilization b) =>

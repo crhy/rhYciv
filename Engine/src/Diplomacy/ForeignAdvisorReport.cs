@@ -189,6 +189,7 @@ public static class ForeignAdvisorReport
     /// A war comes first because it is what is actually happening; a vendetta
     /// next because it is the grudge a broken treaty left behind; then the three
     /// agreements, least binding first.
+    /// </para>
     /// </summary>
     private static string TreatyName(Relation? relation) => relation switch
     {

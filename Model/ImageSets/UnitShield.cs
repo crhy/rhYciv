@@ -16,7 +16,7 @@ public class UnitShield
     public Vector2 StackingOffset { get; set; }
 
     /// <summary>
-    /// Distance between shadow & shield/stack
+    /// Distance between shadow and shield/stack
     /// </summary>
     public Vector2 ShadowOffset { get; set; }
 

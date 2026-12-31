@@ -35,25 +35,51 @@ public static class Helpers
         var scanned = new List<string>();
         var skipped = new List<string>();
 
-        foreach (var file in directory.GetFiles("*.dll"))
+        if (directory.Exists)
         {
-            scanned.Add(file.Name);
-            try
+            foreach (var file in directory.GetFiles("*.dll"))
             {
-                var assembly = Assembly.Load(AssemblyName.GetAssemblyName(file.FullName));
-                implementors.AddRange(assembly.GetTypes()
-                    .Where(type => type != userInterfaceType
-                                   && userInterfaceType.IsAssignableFrom(type)
-                                   && !type.IsAbstract)
-                    .Select(type => Activator.CreateInstance(type, main))
-                    .OfType<IUserInterface>());
+                scanned.Add(file.Name);
+                try
+                {
+                    var assembly = Assembly.Load(AssemblyName.GetAssemblyName(file.FullName));
+                    implementors.AddRange(assembly.GetTypes()
+                        .Where(type => type != userInterfaceType
+                                       && userInterfaceType.IsAssignableFrom(type)
+                                       && !type.IsAbstract)
+                        .Select(type => Activator.CreateInstance(type, main))
+                        .OfType<IUserInterface>());
+                }
+                catch (Exception e)
+                {
+                    // A native or unmanaged DLL sitting in the output directory is the
+                    // ordinary case and is not worth alarming anyone about, but it is
+                    // recorded so that it appears if the scan ends up finding nothing.
+                    skipped.Add($"{file.Name}: {e.GetType().Name}: {e.Message}");
+                }
             }
-            catch (Exception e)
+        }
+
+        // On platforms where the assemblies live inside the app package rather than
+        // beside an executable (Android, iOS) there is no directory of DLLs to scan;
+        // the interfaces are found among the loaded assemblies instead.
+        if (implementors.Count == 0)
+        {
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                // A native or unmanaged DLL sitting in the output directory is the
-                // ordinary case and is not worth alarming anyone about, but it is
-                // recorded so that it appears if the scan ends up finding nothing.
-                skipped.Add($"{file.Name}: {e.GetType().Name}: {e.Message}");
+                try
+                {
+                    implementors.AddRange(assembly.GetTypes()
+                        .Where(type => type != userInterfaceType
+                                       && userInterfaceType.IsAssignableFrom(type)
+                                       && !type.IsAbstract)
+                        .Select(type => Activator.CreateInstance(type, main))
+                        .OfType<IUserInterface>());
+                }
+                catch (Exception e)
+                {
+                    skipped.Add($"{assembly.GetName().Name}: {e.GetType().Name}: {e.Message}");
+                }
             }
         }
 

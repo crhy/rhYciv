@@ -77,6 +77,17 @@ public static class SessionLog
     private static readonly Queue<string> Recent = new();
     private static StreamWriter? _writer;
 
+    [System.Runtime.InteropServices.DllImport("rhyciv", EntryPoint = "RhyCivTrace")]
+    private static extern void RhyCivTraceNative(string msg);
+
+    private static void Trace(string step)
+    {
+        if (OperatingSystem.IsAndroid())
+        {
+            RhyCivTraceNative(step);
+        }
+    }
+
     /// <summary>
     /// Where the record is kept. Overridable so the tests can exercise this
     /// without writing into the player's own log folder; nothing else reassigns it.
@@ -92,11 +103,13 @@ public static class SessionLog
     /// </summary>
     public static string? Begin(string version)
     {
+        Trace("SessionLog.Begin:enter");
         string? previous = null;
         lock (Gate)
         {
             try
             {
+                Trace("SessionLog.Begin:entered lock");
                 // Release any record this process is already holding. Beginning a
                 // session while one is open is not something the game does -- a
                 // real previous session is a dead process, and a dead process holds
@@ -108,6 +121,7 @@ public static class SessionLog
                 _writer = null;
 
                 previous = PromotePreviousSession(version);
+                Trace("SessionLog.Begin:promoted");
 
                 // FileShare.Delete so the next launch can always take this file over,
                 // whatever state this process is left in.
@@ -117,11 +131,13 @@ public static class SessionLog
                 {
                     AutoFlush = true,
                 };
+                Trace("SessionLog.Begin:writer open");
 
                 Write($"rhYciv {version}");
                 Write($"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
                 Write($".NET {RuntimeInformation.FrameworkDescription}");
                 Write($"flatpak={(Environment.GetEnvironmentVariable("FLATPAK_ID") is { } id ? id : "no")}");
+                Trace("SessionLog.Begin:wrote header");
             }
             catch (Exception e)
             {

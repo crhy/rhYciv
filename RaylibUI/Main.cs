@@ -36,6 +36,7 @@ namespace RaylibUI
         public Main()
         {
             var hasCivDir = Settings.LoadConfigSettings();
+            Trace("ctor:LoadConfigSettings");
 
             //========= RAYLIB WINDOW SETTINGS
             // Multisampling is off unless RHYCIV_MSAA=1 asks for it.
@@ -76,6 +77,7 @@ namespace RaylibUI
                 windowHeight = wantedHeight;
             }
             Window.Init(windowWidth, windowHeight, "rhYciv");
+            Trace("ctor:Window.Init");
             // The state the window actually got, not what was asked for: a crash
             // report is read on its own, and an unanswered driver question cannot
             // be settled from an intent.
@@ -86,13 +88,17 @@ namespace RaylibUI
             var appIcon = Image.Load(AssetPaths.Resolve("FOSSart/rhyciv-app-icon.png"));
             Window.SetIcon(appIcon);
             appIcon.Unload();
+            Trace("ctor:icon");
             //Raylib.SetTargetFPS(60);
             AudioDevice.Init();
+            Trace("ctor:AudioDevice.Init");
 
             Input.SetExitKey(KeyboardKey.F12);
 
             Shaders.Load();
+            Trace("ctor:Shaders.Load");
             Helpers.LoadFonts();
+            Trace("ctor:LoadFonts");
 
             if (hasCivDir)
             {
@@ -115,6 +121,17 @@ namespace RaylibUI
         }
 
         private const float pulseTime = 30;
+
+        [System.Runtime.InteropServices.DllImport("rhyciv", EntryPoint = "RhyCivTrace")]
+        private static extern void RhyCivTraceNative(string msg);
+
+        private static void Trace(string step)
+        {
+            if (OperatingSystem.IsAndroid())
+            {
+                RhyCivTraceNative(step);
+            }
+        }
 
         private List<TimedEvent> _events = new List<TimedEvent>();
 

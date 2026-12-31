@@ -33,7 +33,7 @@ public class DialogElements
     public int? Y { get; set; }
 
     /// <summary>
-    /// Relative dialog position on screen (use this if X & Y are not defined).
+    /// Relative dialog position on screen (use this if X and Y are not defined).
     /// </summary>
     public Point DialogPos { get; init; } = new Point(0, 0);
 

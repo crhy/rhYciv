@@ -35,7 +35,7 @@ public abstract class BaseGameView : IGameView
 
     /// <summary>
     /// Offset of view area from map start (in px)
-    /// <0 ... view area shows whole map
+    /// &lt;0 ... view area shows whole map
     /// >0 ... a fraction of the map shown
     /// </summary>
     private Vector2 _offsets = Vector2.Zero;

@@ -9,7 +9,7 @@ namespace RaylibUI;
 /// Loads a piece of the bundled art set straight from disk, for the few pictures
 /// the interface draws that are not part of a ruleset's image sets.
 /// <para>
-/// The terrain and unit art all arrives through <see cref="IUserInterface"/>'s
+/// The terrain and unit art all arrives through <c>IUserInterface</c>'s
 /// picture sources, which are keyed to the compatibility sheets. A marker like the
 /// fallen-soldier icon has no sheet cell to be keyed to, so rather than inventing
 /// one in all three interfaces it is fetched by name from the same search path

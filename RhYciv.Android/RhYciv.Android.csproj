@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Android port (crhy/rhYciv#116). Deliberately not in rhYciv.sln: the
+    quality gate builds the desktop solution, and an Android target framework
+    in the solution would make every desktop build carry it. scripts/
+    build_android.sh builds and packages this project instead.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>io.github.crhy.rhyciv</ApplicationId>
+    <ApplicationVersion>24</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.4</ApplicationDisplayVersion>
+    <!-- Bundle the managed assemblies into the APK: the native activity loads
+         them from the bundled store, not from a fast-deploy push. -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidUseAssemblyStore>true</AndroidUseAssemblyStore>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RaylibUI\RaylibUI.csproj" />
+  </ItemGroup>
+
+  <!--
+    Built by scripts/build_android.sh into jni/<abi>/: librhyciv.so (the native
+    activity entry, jni/rhyciv_main.c) and libraylib.so. The manifest names
+    rhyciv as the activity's library, so the system loads librhyciv.so, which
+    loads libraylib.so and the runtime from the same directory.
+  -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="jni/arm64-v8a/librhyciv.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="jni/x86_64/librhyciv.so" Abi="x86_64" />
+    <AndroidNativeLibrary Include="jni/arm64-v8a/libraylib.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="jni/x86_64/libraylib.so" Abi="x86_64" />
+  </ItemGroup>
+
+  <!--
+    The Android SDK's BuildApk task feeds the embedded managed assemblies from
+    _ShrunkUserAssemblies / _ShrunkFrameworkAssemblies, which the SDK never
+    populates when the linker is off (Debug default). With them empty the APK
+    ships only the AOT lib_*.dll.so and monodroid's bundled assembly store is
+    empty, so mono_assembly_load_full("RhYciv.Android") fails at startup. Copy
+    the resolved assemblies into the shrunk buckets so the managed .dll land at
+    the APK root where monodroid reads them.
+  -->
+  <Target Name="_FixShrunkAssembliesForEmbed"
+          AfterTargets="_PrepareBuildApk"
+          BeforeTargets="_BuildApkEmbed">
+    <ItemGroup Condition=" '@(_ShrunkUserAssemblies)' == '' ">
+      <_ShrunkUserAssemblies Include="@(_ResolvedUserAssemblies);@(ResolvedAssemblies)" />
+    </ItemGroup>
+    <ItemGroup Condition=" '@(_ShrunkFrameworkAssemblies)' == '' ">
+      <_ShrunkFrameworkAssemblies Include="@(_ResolvedFrameworkAssemblies);@(ResolvedFrameworkAssemblies)" />
+    </ItemGroup>
+    <Message Text="FIXSHRUNK ran; first user=%(_ShrunkUserAssemblies.Identity)" Importance="High" />
+  </Target>
+</Project>

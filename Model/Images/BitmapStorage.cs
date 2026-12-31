@@ -24,7 +24,7 @@ public class BitmapStorage : IImageSource
     public bool TransparencyPixel { get; }
 
     /// <summary>
-    /// Search for position of shield (units)/city size flag&box?
+    /// Search for position of shield (units)/city size flag and box?
     /// </summary>
     public bool SearchFlagLoc { get; }
 

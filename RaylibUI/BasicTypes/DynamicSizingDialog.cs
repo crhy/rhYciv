@@ -5,7 +5,6 @@ using Raylib_CSharp.Interact;
 using Raylib_CSharp.Rendering;
 using RaylibUI.BasicTypes;
 using RaylibUI.BasicTypes.Controls;
-using Button = RaylibUI.Controls.Button;
 
 namespace RaylibUI;
 

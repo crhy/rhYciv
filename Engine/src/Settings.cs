@@ -411,14 +411,28 @@ namespace RhyCiv.Engine
             return true;
         }
 
-        private static string[] BuiltInSearchPaths =>
-        [
-            Path.Combine(BasePath, "FOSSart", "Standalone"),
-            Path.Combine(BasePath, "RaylibUI", "FOSSart", "Standalone"),
-            Path.Combine(BasePath, "FOSSart"),
-            Path.Combine(BasePath, "RaylibUI", "FOSSart"),
-            BasePath
-        ];
+        // RHYCIV_DATA_DIR is where a platform that cannot read its own package as
+        // files (Android, iOS) unpacks the bundled game data and keeps its saves.
+        // It is searched first, so the unpacked FOSSart is found before anything
+        // beside an executable.
+        internal static string[] BuiltInSearchPaths
+        {
+            get
+            {
+                var dataDir = Environment.GetEnvironmentVariable("RHYCIV_DATA_DIR");
+                var paths = new List<string>();
+                if (!string.IsNullOrWhiteSpace(dataDir))
+                {
+                    paths.Add(dataDir);
+                }
+                paths.Add(Path.Combine(BasePath, "FOSSart", "Standalone"));
+                paths.Add(Path.Combine(BasePath, "RaylibUI", "FOSSart", "Standalone"));
+                paths.Add(Path.Combine(BasePath, "FOSSart"));
+                paths.Add(Path.Combine(BasePath, "RaylibUI", "FOSSart"));
+                paths.Add(BasePath);
+                return paths.ToArray();
+            }
+        }
 
         private static bool HasStandaloneData => BuiltInSearchPaths.Any(path =>
             FileUtilities.GetFile(path, RulesFile) != null && FileUtilities.GetFile(path, "game.txt") != null);
@@ -543,7 +557,16 @@ namespace RhyCiv.Engine
             writer.Flush();
         }
         
-        private static string GetLocalAppDataFolder() {
+        internal static string GetLocalAppDataFolder() {
+            var overrideFolder = Environment.GetEnvironmentVariable("RHYCIV_DATA_DIR");
+            if (!string.IsNullOrWhiteSpace(overrideFolder))
+            {
+                return overrideFolder;
+            }
+            if (RuntimeInformation.OSDescription.Contains("Android", StringComparison.OrdinalIgnoreCase))
+            {
+                return Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+            }
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 return Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? BasePath;

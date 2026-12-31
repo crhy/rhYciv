@@ -316,7 +316,7 @@ public class AiInterface(Game game, Civilization civilization, int playerDifficu
     /// <summary>
     /// Generates all possible actions a unit can take from its current position
     /// </summary>
-    /// <param name="unit">The unit to get moves for</param>
+    /// <param name="unittoMove">The unit to get moves for</param>
     /// <returns>A Lua table containing all possible unit actions (move, attack, fortify, etc.)</returns>
     public LuaTable GetPossibleMoves(UnitApi unittoMove)
     {

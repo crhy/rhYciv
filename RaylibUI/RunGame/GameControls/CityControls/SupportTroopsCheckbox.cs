@@ -12,7 +12,7 @@ namespace RaylibUI.RunGame.GameControls.CityControls;
 /// <summary>
 /// The per-city "support troops" option (#158) shown in the classic city window.
 /// <para>
-/// Clicking it flips <see cref="City.SupportTroopsInCity"/> and immediately runs
+/// Clicking it flips <c>City.SupportTroopsInCity</c> and immediately runs
 /// <see cref="CityExtensions.SetUnitSupport"/> again, so the units homed to this
 /// city drop onto support (or come back off it) the moment the box is ticked,
 /// whatever the government's free-unit budget would otherwise have allowed.
