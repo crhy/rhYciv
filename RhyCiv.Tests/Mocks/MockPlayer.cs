@@ -28,6 +28,7 @@ public class MockPlayer : IPlayer
     public bool MoveBlockedCalled { get; private set; }
     public BlockedReason LastBlockedReason { get; private set; }
     public Unit? LastBlockedBy { get; private set; }
+    public Unit? LastBlockedUnit { get; private set; }
 
     public bool CombatCalled { get; private set; }
     public CombatEventArgs? LastCombat { get; private set; }
@@ -187,13 +188,13 @@ public class MockPlayer : IPlayer
         ActiveUnit = unit;
     }
 
-    public void UnitLost(Unit unit, Unit? killedBy)
-    {
-    }
+    /// <summary>Units this player was told it had lost, newest last.</summary>
+    public List<(Unit Unit, Unit? KilledBy)> LostUnits { get; } = [];
 
-    public void UnitsLost(List<Unit> deadUnits, Unit? killedBy)
-    {
-    }
+    public void UnitLost(Unit unit, Unit? killedBy) => LostUnits.Add((unit, killedBy));
+
+    public void UnitsLost(List<Unit> deadUnits, Unit? killedBy) =>
+        deadUnits.ForEach(unit => LostUnits.Add((unit, killedBy)));
 
     public void UnitMoved(Unit unit, Tile tileTo, Tile tileFrom)
     {
@@ -210,6 +211,7 @@ public class MockPlayer : IPlayer
         MoveBlockedCalled = true;
         LastBlockedReason = blockedReason;
         LastBlockedBy = causedBy;
+        LastBlockedUnit = unit;
     }
 
     public void GoodyHutTriggered(Unit unit, GoodyHutOutcomeResult outcome)

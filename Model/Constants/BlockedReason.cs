@@ -8,5 +8,11 @@ namespace RhyCiv.Engine.Enums
         CannotAttackAirUnits = 3,
         EdgeOfMap = 4,
         NotAmphibious = 5,
+        NoUnitSelected = 6,
+        UnitTurnEnded = 7,
+        UnitDead = 8,
+        NotOnMap = 9,
+        CannotAttackSea = 10,
+        SubmarineCannotAttackLand = 11,
     }
 }

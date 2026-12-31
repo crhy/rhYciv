@@ -23,7 +23,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
             
@@ -45,7 +45,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
 
@@ -110,7 +110,35 @@ namespace RhyCiv.Engine.UnitActions
 
         public static bool ActiveUnitCannotMove(Unit? activeUnit)
         {
-            return activeUnit == null || activeUnit.Dead || activeUnit.CurrentLocation == null || activeUnit.TurnEnded;
+            // CurrentLocationOrNull, not CurrentLocation: the latter throws for a
+            // unit that has never been placed, which would turn a silent refusal
+            // into a crash on the move key.
+            return activeUnit == null || activeUnit.Dead || activeUnit.CurrentLocationOrNull == null || activeUnit.TurnEnded;
+        }
+
+        /// <summary>
+        /// Tell the player why the active unit cannot be moved. The keyboard move
+        /// commands used to return without a word when there was no active unit, or
+        /// one that had died, was not on the map, or had already ended its turn, so
+        /// the key simply did nothing. The reason goes out through the same
+        /// MoveBlocked channel as every other refused move, and the interface says
+        /// it in one line.
+        /// </summary>
+        private static void ReportActiveUnitCannotMove(IGame instance, Unit? activeUnit)
+        {
+            if (activeUnit == null)
+            {
+                instance.ActivePlayer.MoveBlocked(null!, BlockedReason.NoUnitSelected);
+                return;
+            }
+
+            var reason = activeUnit.Dead
+                ? BlockedReason.UnitDead
+                : activeUnit.CurrentLocationOrNull == null
+                    ? BlockedReason.NotOnMap
+                    : BlockedReason.UnitTurnEnded;
+
+            instance.Players[activeUnit.Owner.Id].MoveBlocked(activeUnit, reason);
         }
 
         private static void CheckForUnitTurnEnded(IGame game, Unit activeUnit)
@@ -130,7 +158,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
 
@@ -157,7 +185,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
 
@@ -187,7 +215,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
 
@@ -210,7 +238,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
             
@@ -240,7 +268,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
 
@@ -267,7 +295,7 @@ namespace RhyCiv.Engine.UnitActions
             var activeUnit = instance.ActivePlayer.ActiveUnit;
             if (ActiveUnitCannotMove(activeUnit))
             {
-                //TODO: Handle error
+                ReportActiveUnitCannotMove(instance, activeUnit);
                 return;
             }
 
@@ -321,11 +349,6 @@ namespace RhyCiv.Engine.UnitActions
             else
             {
                 Moveto(game, unit, destX, destY);
-            }
-
-            if (unit.Domain == UnitGas.Air && unit.MovePoints == 0)
-            {
-                //TODO: Air unit out of fuel check
             }
         }
 
@@ -419,6 +442,7 @@ namespace RhyCiv.Engine.UnitActions
                 if (unit.Domain == UnitGas.Ground)
                 {
                     // Ground units cannot attack into the sea
+                    game.Players[unit.Owner.Id].MoveBlocked(unit, BlockedReason.CannotAttackSea);
                     return false;
                 }
             }
@@ -427,6 +451,7 @@ namespace RhyCiv.Engine.UnitActions
                 if (unit.SubmarineAdvantagesDisadvantages)
                 {
                     //Submarines can't attack land
+                    game.Players[unit.Owner.Id].MoveBlocked(unit, BlockedReason.SubmarineCannotAttackLand);
                     return false;
                 }
             }

@@ -228,6 +228,14 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   its SAM batteries, its SDI defence, its coastal guns -- the player is now told which
   one did it, instead of watching a stack that ought to have died sit there in silence
   (part of #8).
+- Pressing a move key when the active unit cannot move now says why -- nothing is
+  selected, the unit has already ended its turn, has been destroyed, or is not on the
+  map -- instead of the key doing nothing; a ground unit sent into the sea at an enemy
+  ship, and a submarine sent at land, are told why the attack did not happen either
+  (part of #8). The air-fuel boundary is now pinned by tests that drive the
+  turn-boundary check directly: a fighter crashes after one turn away from a city,
+  airbase or carrier, a bomber after two, and an enemy city does not refuel
+  (part of #8).
 
 ### Rules
 

@@ -1401,6 +1401,19 @@ public class LocalPlayer : IPlayer
                 $"Your {unit.Name} cannot make an amphibious assault from aboard ship.",
             BlockedReason.EdgeOfMap =>
                 $"Your {unit.Name} has reached the edge of the world.",
+            // The no-unit case has no unit to name; the others do.
+            BlockedReason.NoUnitSelected =>
+                "No unit is selected to move.",
+            BlockedReason.UnitTurnEnded =>
+                $"Your {unit.Name} has already finished its turn.",
+            BlockedReason.UnitDead =>
+                $"Your {unit.Name} has been destroyed and cannot move.",
+            BlockedReason.NotOnMap =>
+                $"Your {unit.Name} is not on the map.",
+            BlockedReason.CannotAttackSea =>
+                $"Your {unit.Name} cannot attack into the sea.",
+            BlockedReason.SubmarineCannotAttackLand =>
+                $"Your {unit.Name} cannot attack land units from the sea.",
             _ => null
         };
 
