@@ -259,3 +259,58 @@ The issue mentions other diplomacy questions, such as AI tribute and threat
 triggers, exact reputation labels, withdraw-troops behavior, and the Foreign
 Advisor screen. Those parts were not conclusively verified against the manual and
 local wiki, so they were left unchanged.
+
+## Issue #6 · Corruption and waste: the two sourced write-ups disagree
+
+**Claim under test:** which formula Civ II actually uses for corruption and
+waste, and what the game does when its own releases and scenarios disagree.
+
+**Sources checked:**
+
+- **Source (a)** — David Ellis, *Civ 2 Strategy Guide*, quoted in the Apolyton
+  62524 thread: `Corruption = ((Trade x Distance) x 3) / (20 x (4 + Government))`,
+  with Government = 1 Despotism, 2 Monarchy, 3 Fundamentalism, 4 Republic,
+  0 Communism/Democracy; Distance = the city's distance from the capital with
+  **diagonal squares counting 1.5**, maximum 36; Government + 1 while
+  celebrating; under Despotism, `Distance = (Distance x 2) + Difficulty`.
+- **Source (b)** — Apolyton 62524, SlowThinker's tested formulation
+  (`CityExtensions.CalculateOutput` cites it): `Corruption = Trade x
+  DistanceFactor x TenTenFactor / 100`, `Waste = ShieldSurplus x DistanceFactor
+  x TenTenFactor / 100`, rounded down. TenTen keyed by **government**:
+  corruption Anarchy 15/4, Despotism 15/5, Monarchy 15/6, Republic 15/8; waste
+  15/4, 15/5, 15/12, 15/24; Communism, Fundamentalism and Democracy always 0.
+  DistanceFactor = Distance + Difficulty under **Anarchy and Despotism** only,
+  always 0 under Monarchy and Republic; caps 32 (corruption) and 16 (waste).
+  Courthouse x 1/2 on both; **road to the capital x 2/3 on waste**, courthouse
+  acting first.
+- **Measurement** — docs/CIV2-COMPARISON.md: Civ II gives Kells (10 trade) zero
+  corruption and Carmarthen (16 trade) exactly one, both four columns and six
+  rows from the capital, bracketing the rate at that distance between 1/16 and
+  1/10 of trade. Source (b) with the engine's halved-Euclidean distance gives
+  about 1/5; source (a)'s doubled-Despotism distance gives roughly double that.
+
+**Where they disagree, and what the engine follows:**
+
+1. **Distance model.** (a) counts diagonals as 1.5 and doubles the distance
+   under Despotism before adding difficulty; (b) uses the Euclidean distance in
+   Civ II squares (the engine halves its doubled tile X) and adds difficulty
+   under Anarchy *and* Despotism. The engine follows (b)
+   (`ComputeDistanceFactor`), which the Kells/Carmarthen bracket supports better.
+2. **Government term.** (a) puts a Government *value* (1/2/3/4/0) in the
+   denominator `20 x (4 + Government)`; (b) keys the TenTen factors by government
+   *name*. The engine follows (b)'s table
+   (`Civ2CorruptionWasteMatrixTests` pins every government x difficulty x
+   courthouse cell against it).
+3. **Release/scenario override.** The Apolyton thread notes the TenTen factors
+   "may be changed in rules.txt" (its example: Communism's palace-distance line).
+   Civ II: Test of Time and the Conquests expansion ship their own rules.txt, so
+   a scenario's governments can disagree with the default table. The engine reads
+   the scenario's `Government` entries, so a ruleset that redefines them is
+   honoured; the default table above is what the standalone rules file produces.
+
+**Conclusion:** the engine follows source (b) throughout, which is the tested
+formulation and the one the matrix test verifies cell by cell. Source (a) is
+recorded as the disagreeing write-up; nothing was changed to follow it. The
+road-to-capital waste rule (b) is now implemented in `CityExtensions`
+(`HasRoadToCapital`, waste x 2/3, corruption untouched) and pinned by
+`Civ2RoadToCapitalWasteTests`.
