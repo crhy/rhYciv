@@ -157,6 +157,24 @@ public class CaravanActionsTests
     }
 
     [Fact]
+    public void ADeliveryPaysTheSameInScienceAsInGold()
+    {
+        // The science half of the delivery is unverified against Civ II (issue #128).
+        // This game pays the same bonus in science as in gold. Pinned here so rhY can
+        // compare: deliver a caravan in Civ II, note the revenue message (gold) and the
+        // research gained (science), and check whether the two figures match.
+        // Trade 12 and 14, distance 8, foreign city on its own island:
+        //   (8 + 10) * 26 / 24 = 19 -> 19 * 8 = 152 gold, 152 science.
+        var world = Delivery(8, homeTrade: 12, destinationTrade: 14);
+
+        var delivery = CaravanActions.EstablishTradeRoute(world.Game, world.Caravan, world.Destination);
+
+        Assert.Equal(152, delivery.Gold);
+        Assert.Equal(152, delivery.Science);
+        Assert.Equal(delivery.Gold, delivery.Science);
+    }
+
+    [Fact]
     public void AnOpenRouteBringsItsCityTradeEveryTurn()
     {
         var world = World();
@@ -181,7 +199,7 @@ public class CaravanActionsTests
     }
 
     private record TestWorld(MockGame Game, City Home, City OwnNeighbour, City Foreign, Unit Caravan);
-    private record DeliveryWorld(City Home, City Destination, Unit Caravan);
+    private record DeliveryWorld(MockGame Game, City Home, City Destination, Unit Caravan);
 
     /// <summary>
     /// A home city and a destination exactly <c>distance</c> squares apart on the
@@ -220,7 +238,16 @@ public class CaravanActionsTests
         us.Units.Add(caravan);
         caravan.CurrentLocation = destination.Location;
 
-        return new DeliveryWorld(home, destination, caravan);
+        var players = new IPlayer[] { new MockPlayer(us), new MockPlayer(them) };
+        var game = new MockGame
+        {
+            Maps = [map],
+            Rules = new Rules { CaravanCommoditie = [new Commodity { Id = 0, Name = "Silk" }] },
+            AllCivilizations = [us, them],
+            Players = players
+        };
+
+        return new DeliveryWorld(game, home, destination, caravan);
     }
 
     /// <summary>

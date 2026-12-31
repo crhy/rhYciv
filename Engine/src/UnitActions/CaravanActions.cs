@@ -165,6 +165,8 @@ public static class CaravanActions
         var distance = MapDistance(home.Location, destination.Location);
         var value = (distance + 10) * (home.Trade + destination.Trade) / 24;
 
+        // Unverified against Civ II: does Civ II halve for same island? For same owner?
+        // Both halving before the multiplier, so remainders drop first. See issue #128.
         if (home.Location.Island == destination.Location.Island)
         {
             value /= 2;
@@ -177,6 +179,9 @@ public static class CaravanActions
 
         var bonus = Math.Max(1, value) * DeliveryMultiplier;
 
+        // Unverified against Civ II: does a destination demanding the commodity pay
+        // exactly double? The source (Prof. Garfield's formula) says the demanded
+        // commodity affects only the delivery, not the standing route -- see issue #128.
         if (Demands(destination, caravan.CaravanCommodity))
         {
             bonus *= 2;
@@ -188,6 +193,14 @@ public static class CaravanActions
     /// <summary>
     /// A delivery is worth a good deal more than a turn of the route it opens: the
     /// caravan is carrying goods, and they are sold on arrival.
+    /// <para>
+    /// Unsourced: the number 8 is invented, not measured against Civ II. Issue #128
+    /// calls this out. To pin it: deliver a caravan in Civ II with a save taken just
+    /// before, screenshot the revenue message, note the two cities' base trade and the
+    /// distance, then back-calculate what multiplier Civ II actually used. Two or
+    /// three deliveries at different distances and between own/foreign cities would
+    /// pin the whole formula.
+    /// </para>
     /// </summary>
     private const int DeliveryMultiplier = 8;
 
@@ -221,6 +234,10 @@ public static class CaravanActions
             value = 0;
         }
 
+        // Unverified against Civ II: does the delivery pay the same amount in science
+        // as in gold? Issue #128 says the science half is equally unverified. To pin it:
+        // deliver a caravan in Civ II, note the revenue message (gold) and the research
+        // gained (science), compare the two figures.
         caravan.Owner.Money += bonus;
         caravan.Owner.Science += bonus;
         Consume(game, caravan);
