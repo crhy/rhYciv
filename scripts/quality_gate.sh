@@ -42,6 +42,9 @@ echo "Checking the settler art is a family, not a warrior clone..."
 echo "Checking that the painted special-resource markers are present and keyed..."
 "$python_cmd" scripts/test_special_markers.py
 
+echo "Checking that the Mine improvement overlay is painted and wired in (#3 bucket 10)..."
+"$python_cmd" scripts/test_mine_overlay.py
+
 echo "Verifying Civilopedia text..."
 "$python_cmd" scripts/build_civilopedia_text.py --check
 

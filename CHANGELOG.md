@@ -116,6 +116,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   and 3.48 huts per 100 land tiles, about 1 per 29 land tiles against Civ II's
   1 per 32, with only 17 of the 2794 ocean tiles holding a special that touches
   land (rq08 review, 2026-12-10).
+- The Mine improvement now reads as a real mine instead of the flat dark polygon
+  and grey spoil heaps the compatibility sheet drew: `TerrainLoader` installs the
+  keyed open-pit cutout in `Improvements/mine.png` (keyed from the project-original
+  `Other/a-coal-mine-from-above.jpg`, the painting the coal special is keyed from)
+  the way it installs irrigation and farmland, and `scripts/test_mine_overlay.py`
+  pins the cutout and the runtime wiring (#3 bucket 10).
 
 ### Interface
 

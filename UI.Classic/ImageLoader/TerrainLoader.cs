@@ -228,8 +228,14 @@ namespace RhyCiv.UI.Classic.ImageLoader
                 ApplyFossFieldArt(terrain, fieldGraphics);
             }
 
-            terrain.ImprovementsMap[ImprovementTypes.Mining] = new ImprovementGraphic
+            var miningGraphics = new ImprovementGraphic
                 { Levels = new[,] { { MapIndexChange((BitmapStorage)active.PicSources["mine"][0], index, active) } } };
+            terrain.ImprovementsMap.Add(ImprovementTypes.Mining, miningGraphics);
+
+            if (fossTerrainApplied)
+            {
+                ApplyFossMineArt(terrain, miningGraphics);
+            }
 
             terrain.ImprovementsMap[ImprovementTypes.Pollution] = new ImprovementGraphic
                 { Levels = new[,] { { MapIndexChange((BitmapStorage)active.PicSources["pollution"][0], index, active) } } };
@@ -488,6 +494,30 @@ namespace RhyCiv.UI.Classic.ImageLoader
                     fieldGraphics.Levels[level, 0] = new MemoryStorage(composed.Value,
                         $"FossField-{level}-{terrain.RenderScale}");
                 }
+            }
+        }
+
+        /// <summary>
+        /// Installs the painted Mine overlay. The Mine improvement stayed on the
+        /// compatibility sheet's 64x32 cell, which the tile compositor point-scales
+        /// up: over photographic terrain that read as the flat dark polygon and grey
+        /// spoil heaps build_standalone_sheets.tile_mine draws, not as a real mine.
+        /// The keyed open-pit cutout in Improvements/mine.png replaces it the way
+        /// ApplyFossFieldArt replaces irrigation and farmland.
+        /// </summary>
+        private static void ApplyFossMineArt(TerrainSet terrain, ImprovementGraphic miningGraphics)
+        {
+            var path = FindFossOverlayPath("Improvements", "mine.png");
+            if (path == null)
+            {
+                return;
+            }
+
+            var composed = ComposeConnectionTile(terrain, path);
+            if (composed != null)
+            {
+                miningGraphics.Levels[0, 0] = new MemoryStorage(composed.Value,
+                    $"FossMine-{terrain.RenderScale}");
             }
         }
 

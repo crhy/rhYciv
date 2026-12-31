@@ -76,12 +76,31 @@ tile with `ComposeSpecialTile` when FOSS terrain art is applied (the normal
 path); the procedural `tile_hut()` cell in `Standalone/TERRAIN1.png` is only
 the fallback when that art is missing.
 
+## Done: Mine improvement overlay (#3 bucket 10)
+
+The Mine improvement (what a Settler builds on a hill) was the last TERRAIN1
+overlay still on the procedural `tile_mine()` cell -- a flat dark polygon with
+three grey spoil heaps -- because `TerrainLoader.ImprovementsMap[Mining]` had no
+FOSS override the way irrigation and farmland do. `scripts/generate_mine_overlay.py`
+keys the dark open pit out of the project-original
+`FOSSart/Other/a-coal-mine-from-above.jpg` (the same painting the coal special
+#18 is keyed from) onto the 512x256 worked-ground canvas the other improvement
+overlays use, and `TerrainLoader.ApplyFossMineArt` installs it the way
+`ApplyFossFieldArt` installs irrigation and farmland. `scripts/test_mine_overlay.py`
+pins the cutout (exists, 512x256 RGBA, transparent corner, real painted art, not
+the flat tile_mine palette) and that the runtime reads it; it is wired into
+`quality_gate.sh`.
+
 ## Missing — overlays and markers (generator-drawn vector, not painted)
 
-- `TERRAIN1`: irrigation, farmland, mine, pollution and grassland shield. The
-  goody-hut cell is still procedural as a fallback, but the map draws the
-  painted `FOSSart/Terrain/goodyhut.png` when FOSS art is on (see above). The
-  road and railroad connection sprites are now painted -- see below.
+- `TERRAIN1`: pollution. Irrigation and farmland are painted via
+  `Improvements/irrigation.png` and `farmland.png` (`ApplyFossFieldArt`), the
+  grassland shield via `FOSSart/grassshield.jpg` (`ComposeShieldTile`), the mine
+  via `Improvements/mine.png` (see above), and the goody hut via
+  `FOSSart/Terrain/goodyhut.png` (see above); only pollution is still the
+  procedural `tile_pollution()` cell, and no project-original pollution painting
+  exists to key it from. The road and railroad connection sprites are painted --
+  see above.
 - `TERRAIN2`: coast, river-mouth, and ocean-edge transition strokes.
 - `Standalone/ICONS.png`: every map-UI glyph (view toggles, zoom controls,
   progress rings, resource swatches, category chips) is drawn procedurally in
