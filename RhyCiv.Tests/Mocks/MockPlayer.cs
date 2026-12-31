@@ -40,13 +40,15 @@ public class MockPlayer : IPlayer
     {
     }
 
-    public void WeLoveTheKingStarted(City city)
-    {
-    }
+    /// <summary>Cities that began a We Love the King Day, oldest first.</summary>
+    public List<City> CelebrationsStarted { get; } = [];
 
-    public void WeLoveTheKingCanceled(City city)
-    {
-    }
+    /// <summary>Cities whose celebration ended because they turned unhappy, oldest first.</summary>
+    public List<City> CelebrationsCanceled { get; } = [];
+
+    public void WeLoveTheKingStarted(City city) => CelebrationsStarted.Add(city);
+
+    public void WeLoveTheKingCanceled(City city) => CelebrationsCanceled.Add(city);
 
     public void CantMaintain(City city, Improvement cityImprovement)
     {

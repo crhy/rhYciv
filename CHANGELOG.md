@@ -63,6 +63,18 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   Communism, and for Temple, Cathedral, Colosseum and Shakespeare's Theatre.
   The three-row panel in the RaylibUI city screen, and Civ II's own figures for
   every city but Kells', are still open.
+- We Love the King Day is now checked over a turn the game runs, under the two
+  governments Civ II gives the celebration to. A Republic or Democracy city with
+  no unhappy citizens starts the party on its turn and the player is told; the
+  party ends on the turn the city turns unhappy. Two figures were wrong on the way:
+  a Despotism or Monarchy city celebrating used to climb an organisation level and
+  so shed the low-organisation tile penalty, which Civ II never lifts outside
+  Republic and Democracy (CIV2-PARITY-DEEP-AUDIT CE3), and a celebrating Democracy
+  city was shifted one government past the end of the corruption table onto
+  Anarchy's rates instead of keeping its own zero. Tests now pin the celebration
+  yield and corruption figures for Despotism, Republic and Democracy, the luxury
+  rate itself beside the luxury trade, and Michelangelo's Chapel giving every city
+  its owner the Cathedral effect (#131).
 
 ### Art
 

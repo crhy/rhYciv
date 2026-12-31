@@ -17,11 +17,16 @@ public class CityExtensionsTests
     {
         var rules = new Rules
         {
-            Governments = new[]
-            {
+            Governments =
+            [
                 new Government { Level = 0, SettlersConsumption = 1, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 },
-                new Government { Level = 1, SettlersConsumption = 0, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 }
-            }
+                new Government { Level = 0, SettlersConsumption = 1, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 },
+                new Government { Level = 1, SettlersConsumption = 1, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 },
+                new Government { Level = 1, SettlersConsumption = 2, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 },
+                new Government { Level = 1, SettlersConsumption = 2, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 },
+                new Government { Level = 2, SettlersConsumption = 2, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 },
+                new Government { Level = 2, SettlersConsumption = 2, UnitTypesAlwaysFree = Array.Empty<int>(), Distance = -1 }
+            ]
         };
         rules.Cosmic.FoodEatenPerTurn = 2;
         var civ = new Civilization { Id = 1, Government = 0 };
@@ -60,18 +65,25 @@ public class CityExtensionsTests
     {
         var (_, rules, civ, _) = SetupGame();
         var city = new City { Owner = civ };
-        
+
+        // Anarchy and Despotism sit at level 0, and a celebration does not lift
+        // them: Civ II's celebration bonus is Republic / Democracy only
+        // (CIV2-PARITY-DEEP-AUDIT CE3), so the low-organisation tile penalty
+        // stays through We Love the King Day.
         Assert.Equal(0, city.GetOrganizationLevel(rules));
-        
+
         city.WeLoveKingDay = true;
-        Assert.Equal(1, city.GetOrganizationLevel(rules));
-        
-        civ.Government = 1; // Government with Level 1
+        Assert.Equal(0, city.GetOrganizationLevel(rules));
+
+        civ.Government = 5; // Republic, Level 2
         city.WeLoveKingDay = false;
-        Assert.Equal(1, city.GetOrganizationLevel(rules));
-        
-        city.WeLoveKingDay = true;
         Assert.Equal(2, city.GetOrganizationLevel(rules));
+
+        city.WeLoveKingDay = true;
+        Assert.Equal(3, city.GetOrganizationLevel(rules));
+
+        civ.Government = 2; // Monarchy, Level 1
+        Assert.Equal(1, city.GetOrganizationLevel(rules));
     }
 
     [Fact]

@@ -72,7 +72,12 @@ namespace RhyCiv.Engine
             }
             else
             {
-                var gov = (int)(city.WeLoveKingDay ? government + 1 : government);
+                // A celebration reads one government step better than the civ's
+                // own, clamped at Democracy: past it there is no step left, and
+                // the switch's default branch is Anarchy's.
+                var gov = (int)(city.WeLoveKingDay
+                    ? Math.Min(government + 1, (int)GovernmentType.Democracy)
+                    : government);
 
                 // Sourced TenTen factors (Apolyton 62524, source (b)) keyed by
                 // government, not by the ruleset index: corruption Anarchy 15/4,
@@ -686,7 +691,16 @@ namespace RhyCiv.Engine
         public static int GetOrganizationLevel(this City city, Rules rules)
         {
             var baseLevel = rules.Governments[city.Owner.Government].Level;
-            return city.WeLoveKingDay ? baseLevel + 1 : baseLevel;
+
+            // Civ II's celebration bonus -- rapture growth and the +1 trade on
+            // every trade-producing tile -- belongs to Republic and Democracy. A
+            // Despotism or Monarchy city celebrating keeps its own organisation
+            // level, and with it the low-organisation tile penalty (CIV2-PARITY-
+            // DEEP-AUDIT CE3).
+            return city.WeLoveKingDay && city.Owner.Government is (int)GovernmentType.Republic
+                or (int)GovernmentType.Democracy
+                ? baseLevel + 1
+                : baseLevel;
         }
 
         public static bool IsNextToOcean(this City city) =>

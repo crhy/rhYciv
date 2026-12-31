@@ -104,6 +104,35 @@ public class HappinessAnalysisTests
         Assert.Equal(withoutLuxuries.Improvements.Unhappy, withLuxuries.Improvements.Unhappy);
     }
 
+    [Fact]
+    public void TheLuxuryRateItselfMovesTheLuxuriesRow()
+    {
+        // The same city and the same trade, with the rate split between tax and
+        // luxury moved instead: a city spending everything on luxuries buys three
+        // happy citizens from six points, and half that rate buys one.
+        var (game, city, civ) = CreateCity(DifficultyType.Chieftain, size: 4);
+        civ.TaxRate = 0;
+        civ.ScienceRate = 0;
+        city.Trade = 6;
+
+        var allLuxury = city.AnalyzeHappiness(game.Object);
+        AssertBreakdownMatchesTheGame(allLuxury, city, game.Object);
+        Assert.Equal(3, allLuxury.Luxuries.Happy);
+        Assert.Contains("luxuries: 3 happy (6 points)", allLuxury.Luxuries.Causes);
+        Assert.Equal(3, allLuxury.Final.HappyCitizens);
+
+        civ.TaxRate = 50;
+        var halfLuxury = city.AnalyzeHappiness(game.Object);
+        AssertBreakdownMatchesTheGame(halfLuxury, city, game.Object);
+        Assert.Equal(1, halfLuxury.Luxuries.Happy);
+        Assert.Contains("luxuries: 1 happy (3 points)", halfLuxury.Luxuries.Causes);
+        Assert.Equal(1, halfLuxury.Final.HappyCitizens);
+
+        Assert.Equal(allLuxury.BaseMood.Unhappy, halfLuxury.BaseMood.Unhappy);
+        Assert.Equal(allLuxury.Improvements.Unhappy, halfLuxury.Improvements.Unhappy);
+        Assert.Equal(allLuxury.Government.Unhappy, halfLuxury.Government.Unhappy);
+    }
+
     [Theory]
     [InlineData(DifficultyType.Chieftain, 6)]
     [InlineData(DifficultyType.King, 3)]
@@ -203,6 +232,47 @@ public class HappinessAnalysisTests
         Assert.Equal(5, analysis.BaseMood.Unhappy);
         Assert.Equal(unhappyAfterImprovements, analysis.Improvements.Unhappy);
         Assert.Contains(cause, analysis.Improvements.Causes);
+    }
+
+    [Fact]
+    public void MichChapelGivesEveryCityOfTheOwnerTheCathedralEffect()
+    {
+        // The Civilopedia gives Michelangelo's Chapel the Cathedral effect in
+        // every city the owner controls, not only the one it was built in, and the
+        // effect follows the same government and Theology strength the Cathedral
+        // itself follows.
+        var (game, city, civ) = CreateCity(DifficultyType.Deity, size: 6);
+        var chapelCity = new City
+        {
+            Owner = civ,
+            Location = city.Location.Map.Tile[2, 2],
+            Size = 1,
+            Name = "Chapel City"
+        };
+        chapelCity.Location.CityHere = chapelCity;
+        civ.Cities.Add(chapelCity);
+        chapelCity.AddImprovement(new Improvement { Type = (int)ImprovementType.MichChapel });
+
+        var analysis = city.AnalyzeHappiness(game.Object);
+        AssertBreakdownMatchesTheGame(analysis, city, game.Object);
+
+        Assert.Equal(5, analysis.BaseMood.Unhappy);
+        Assert.Equal(2, analysis.Improvements.Unhappy);
+        Assert.Contains("Michelangelo's -3", analysis.Improvements.Causes);
+
+        civ.Advances[(int)AdvanceType.Theology] = true;
+        var theological = city.AnalyzeHappiness(game.Object);
+        AssertBreakdownMatchesTheGame(theological, city, game.Object);
+        Assert.Equal(1, theological.Improvements.Unhappy);
+        Assert.Contains("Michelangelo's -4 (Theology)", theological.Improvements.Causes);
+
+        // The same city under Communism takes the reduced effect, exactly as a
+        // city building the Cathedral itself does.
+        civ.Government = (int)GovernmentType.Communism;
+        var communist = city.AnalyzeHappiness(game.Object);
+        AssertBreakdownMatchesTheGame(communist, city, game.Object);
+        Assert.Contains("Michelangelo's -3 (Communism) (Theology)", communist.Improvements.Causes);
+        Assert.Equal(2, communist.Improvements.Unhappy);
     }
 
     [Fact]
