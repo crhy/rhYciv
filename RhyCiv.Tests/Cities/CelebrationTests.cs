@@ -78,7 +78,7 @@ public class CelebrationTests
         // removes the Despotism / Monarchy tile penalty (CIV2-PARITY-DEEP-AUDIT
         // CE3). A celebrating Despotism city therefore yields exactly what the
         // same city yields while it riots.
-        var (game, _, civ, city) = CelebrationFixture(GovernmentType.Despotism);
+        var (game, _, _, city) = CelebrationFixture(GovernmentType.Despotism);
 
         city.CalculateOutput((int)GovernmentType.Despotism, game.Object);
         var quiet = (Production: city.TotalProduction, TileTrade: city.TileTrade);
@@ -96,7 +96,7 @@ public class CelebrationTests
     [Fact]
     public void RepublicCelebrationZeroesCorruptionAndWaste()
     {
-        var (game, _, civ, city) = CelebrationFixture(GovernmentType.Republic);
+        var (game, _, _, city) = CelebrationFixture(GovernmentType.Republic);
 
         city.CalculateOutput((int)GovernmentType.Republic, game.Object);
         Assert.Equal(30, city.Corruption);
