@@ -44,8 +44,9 @@ namespace Model.Core.Cities
         /// <para>
         /// -1 rather than 0 for "never", because turn 0 is a real turn: a city
         /// airlifted into on the game's first turn would otherwise look free again
-        /// for the rest of that turn. Per-turn state, so like ProductionChanged it
-        /// is not written to a save.
+        /// for the rest of that turn. Written to the JSON save as an explicit
+        /// value (#206): a reload used to lose it and hand the city its lift back
+        /// on the same turn.
         /// </para>
         /// </summary>
         public int AirliftTurn { get; set; } = -1;

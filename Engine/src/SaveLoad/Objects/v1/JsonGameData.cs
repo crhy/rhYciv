@@ -1,4 +1,5 @@
 using Model.Core;
+using RhyCiv.Engine.Advances;
 
 namespace RhyCiv.Engine.SaveLoad;
 
@@ -56,6 +57,13 @@ public class JsonGameData : IGameData
 
             CitiesBuiltSoFar[tribeId] = civAndCityCount.Value;
         }
+
+        // The discovery record lives in process memory, so without this a reload
+        // forgot who found what first -- Philosophy's free advances were paid
+        // again to whoever researched it next (#206). Absent from older saves,
+        // which the loader reads as an unknown record.
+        AdvancesDiscoveredBy = AdvanceFunctions.DiscoveryRecord(game);
+        PhilosophyFreeAdvancesPaid = AdvanceFunctions.PhilosophyFreeAdvancesPaid;
     }
     public int DifficultyLevel { set; get; }
     public int TurnNumber { set; get; }
@@ -66,4 +74,17 @@ public class JsonGameData : IGameData
     public int GlobalTempRiseOccured { set; get; }
     public int NoOfTurnsOfPeace { set; get; }
     public int[] CitiesBuiltSoFar { set; get; }
+
+    /// <summary>
+    /// Who discovered each advance first, one entry per advance in the rules and
+    /// -1 where nobody has: the record the engine keeps in memory while playing.
+    /// Absent from saves written before #206, which load with nobody recorded.
+    /// </summary>
+    public int[]? AdvancesDiscoveredBy { set; get; }
+
+    /// <summary>
+    /// Whether the first discoverer of Philosophy has been paid its two free
+    /// advances, so a reload does not pay them twice. Absent when not yet paid.
+    /// </summary>
+    public bool PhilosophyFreeAdvancesPaid { set; get; }
 }

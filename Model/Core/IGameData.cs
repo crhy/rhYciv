@@ -11,4 +11,13 @@ public interface IGameData
     int GlobalTempRiseOccured { get; }
     int NoOfTurnsOfPeace { get; }
     int[] CitiesBuiltSoFar { get; set; }
+
+    /// <summary>
+    /// Who discovered each advance first, one entry per advance in the rules, or
+    /// null for a save that carries no record.
+    /// </summary>
+    int[]? AdvancesDiscoveredBy { get; set; }
+
+    /// <summary>Whether the first discoverer of Philosophy has been paid.</summary>
+    bool PhilosophyFreeAdvancesPaid { get; set; }
 }

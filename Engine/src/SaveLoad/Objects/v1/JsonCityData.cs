@@ -40,6 +40,18 @@ public class JsonCityData
         CommodityDemanded = city.CommodityDemanded?.Select(c=>c.Id).ToArray();
         TradeRoutePartnerCity = city.TradeRoutePartnerCity;
         CommodityInRoute = city.CommodityInRoute != null ? city.CommodityInRoute.Select(c=>c.Id).ToArray() : null;
+        // The routes the city actually holds, as commodity/partner pairs: the
+        // legacy fields above are what older saves and classic .sav files carry,
+        // and a caravan's route was never written into them (#206).
+        Routes = city.TradeRoutes.Length > 0
+            ? city.TradeRoutes.Select(route => new[] { route.Commodity.Id, route.Destination }).ToArray()
+            : null;
+        ProductionChanged = city.ProductionChanged;
+        SupportTroopsInCity = city.SupportTroopsInCity;
+        // Nullable so an absent field -- an older save -- reads as "never lifted"
+        // (-1) while an explicit zero, a city that took its lift on the game's
+        // first turn, is kept rather than confused with the absence.
+        AirliftTurn = city.AirliftTurn >= 0 ? city.AirliftTurn : null;
         Workers = city.Location.Map.CityRadius(city.Location, true).Select(c=> c != null && c.WorkedBy == city).ToArray().Clamp();
         Improvements = gameRules.Improvements.Select(possible=>city.Improvements.Any(actual=> actual == possible)).ToArray().Clamp();
     }
@@ -78,6 +90,36 @@ public class JsonCityData
     public int[]? CommodityDemanded { get; set; }
     public int[]? TradeRoutePartnerCity { get; set; }
     public int[]? CommodityInRoute { get; set; }
+
+    /// <summary>
+    /// The trade routes the city holds, each as a [commodity, partner city] pair.
+    /// Written for cities whose routes were opened in play; the legacy
+    /// CommodityInRoute/TradeRoutePartnerCity fields above remain for older saves
+    /// and classic .sav files, and the reader keeps both paths.
+    /// </summary>
+    public int[][]? Routes { get; set; }
+
+    /// <summary>
+    /// Whether the city has already paid the penalty for switching what it builds
+    /// this turn. Absent from saves written before #206, which loads as not yet
+    /// charged -- the switch is charged once more after a reload, as it would be
+    /// on the turn after the reset.
+    /// </summary>
+    public bool ProductionChanged { get; set; }
+
+    /// <summary>
+    /// The per-city "support troops" option (#158). Absent from saves written
+    /// before #206, which loads as off, the behaviour those saves were played with.
+    /// </summary>
+    public bool SupportTroopsInCity { get; set; }
+
+    /// <summary>
+    /// The turn this city last received an airlift, or absent when it has not.
+    /// Nullable so an older save reads as -1 (never) while an explicit zero --
+    /// a lift taken on the game's first turn -- is kept.
+    /// </summary>
+    public int? AirliftTurn { get; set; }
+
     public bool[] Workers { get; set; } = [];
     public bool[] Improvements { get; set; } = [];
 }

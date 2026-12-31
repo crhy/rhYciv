@@ -95,6 +95,12 @@ namespace RhyCiv.Engine
             DifficultyLevel = gameData.DifficultyLevel;
             Date = new Date(gameData.StartingYear, gameData.TurnYearIncrement, gameData.DifficultyLevel);
 
+            // The discovery record and the Philosophy payment are per game, not
+            // per session: SetupTech above started them fresh, and the save is
+            // where the game's own history of who found what lives (#206).
+            AdvanceFunctions.RestoreAdvanceDiscovery(this, gameData.AdvancesDiscoveredBy);
+            AdvanceFunctions.PhilosophyFreeAdvancesPaid = gameData.PhilosophyFreeAdvancesPaid;
+
             PollutionSkulls = gameData.NoPollutionSkulls;
             
             GlobalTempRiseOccured = gameData.GlobalTempRiseOccured;

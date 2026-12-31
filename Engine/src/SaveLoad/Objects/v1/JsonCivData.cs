@@ -34,6 +34,11 @@ public class JsonCivData
         Attitude = civilization.Attitude.Clamp();
         Reputation = civilization.Reputation.Clamp();
         Relations = civilization.Relations.Select(relation => relation?.Summary ?? 0).ToArray().Clamp();
+        // The summary packs the flags only, so the cease-fire deadline -- an
+        // absolute turn -- travelled nowhere: a reload left it at -1 and the next
+        // ExpireCeaseFires started the count over (#206). It is carried beside
+        // the flags, per civilisation, for both parties.
+        CeaseFireTurns = civilization.Relations.Select(relation => relation?.CeaseFireTurn ?? -1).ToArray().Clamp(-1);
         PowerRating = civilization.PowerRating.ToArray().Clamp();
         ThroneRoom = civilization.ThroneRoom.Clone();
 
@@ -98,6 +103,15 @@ public class JsonCivData
     public int[]? Attitude { get; set; }
     public int[]? Reputation { get; set; }
     public int[]? Relations { get; set; }
+
+    /// <summary>
+    /// The turn each cease-fire with this civilisation expires, absolute and
+    /// indexed like the flags above, -1 where there is none. Absent from saves
+    /// written before #206, which load without a deadline: ExpireCeaseFires keeps
+    /// its fallback of counting from the turn the save was loaded.
+    /// </summary>
+    public int[]? CeaseFireTurns { get; set; }
+
     public int[]? PowerRating { get; set; }
     public ThroneRoom? ThroneRoom { get; set; }
 }

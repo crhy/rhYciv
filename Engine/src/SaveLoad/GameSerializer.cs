@@ -229,6 +229,9 @@ public class GameSerializer
             //NoOfTradeIcons = noOfTradeIcons,
             // HappyCitizens = happyCitizens,
             // UnhappyCitizens = unhappyCitizens,
+            ProductionChanged = cityData.ProductionChanged,
+            SupportTroopsInCity = cityData.SupportTroopsInCity,
+            AirliftTurn = cityData.AirliftTurn ?? -1,
             Location = tile
         };
         
@@ -245,7 +248,21 @@ public class GameSerializer
             }
         }
 
-        if (cityData.CommodityInRoute != null && cityData.TradeRoutePartnerCity != null)
+        if (cityData.Routes != null)
+        {
+            // Routes opened in play, written as commodity/partner pairs: every
+            // pair is a real route, including one whose commodity and partner are
+            // both zero, which the legacy reader's empty-slot filter would drop.
+            city.TradeRoutes = cityData.Routes
+                .Where(pair => pair.Length == 2)
+                .Select(pair => new TradeRoute
+                {
+                    Commodity = rules.CaravanCommoditie[pair[0] % rules.CaravanCommoditie.Length],
+                    Destination = pair[1]
+                }).ToArray();
+            city.ActiveTradeRoutes = city.TradeRoutes.Length;
+        }
+        else if (cityData.CommodityInRoute != null && cityData.TradeRoutePartnerCity != null)
         {
             city.TradeRoutes = cityData.CommodityInRoute.Zip(cityData.TradeRoutePartnerCity)
                 .Where(tuple => UnitActions.CaravanActions.IsRecordedRoute(tuple.First, tuple.Second))
@@ -254,6 +271,7 @@ public class GameSerializer
                     Commodity = rules.CaravanCommoditie[tuple.First % rules.CaravanCommoditie.Length],
                     Destination = tuple.Second
                 }).ToArray();
+            city.ActiveTradeRoutes = city.TradeRoutes.Length;
         }
 
         if (cityData.Workers != null)
@@ -333,24 +351,41 @@ public class GameSerializer
             CasualtiesPerUnitType = jsonCivData.CasualtiesPerUnitType ?? [],
             Attitude = jsonCivData.Attitude ?? [],
             Reputation = jsonCivData.Reputation ?? [],
-            Relations = HydrateRelations(jsonCivData.Relations),
+            Relations = HydrateRelations(jsonCivData.Relations, jsonCivData.CeaseFireTurns),
             PowerRating = jsonCivData.PowerRating?.ToList() ?? [],
             ThroneRoom = jsonCivData.ThroneRoom ?? new ThroneRoom()
         };
     }
 
-    private static Relation?[] HydrateRelations(int[]? summaries)
+    private static Relation?[] HydrateRelations(int[]? summaries, int[]? ceaseFireTurns)
     {
         if (summaries == null)
         {
             return [];
         }
 
-        return summaries.Select(summary =>
+        var relations = summaries.Select(summary =>
         {
             var relation = new Relation();
             relation.UpdateFrom(summary);
             return (Relation?)relation;
         }).ToArray();
+
+        // The deadline rides beside the flags: a save that carries one puts the
+        // absolute expiry turn back on the relation it belongs to. A save without
+        // one leaves the relation's own -1, and ExpireCeaseFires counts from the
+        // load turn as it always did.
+        if (ceaseFireTurns != null)
+        {
+            for (var index = 0; index < relations.Length && index < ceaseFireTurns.Length; index++)
+            {
+                if (relations[index] != null)
+                {
+                    relations[index]!.CeaseFireTurn = ceaseFireTurns[index];
+                }
+            }
+        }
+
+        return relations;
     }
 }

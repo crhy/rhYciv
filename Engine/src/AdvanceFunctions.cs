@@ -41,10 +41,59 @@ namespace RhyCiv.Engine.Advances
 
         private static int _mapSizeAdjustment;
         
+        /// <summary>
+        /// Whether the first civilisation to discover Philosophy has already been
+        /// paid its two free advances. Per game, like the discovery record below:
+        /// a reload must not be able to pay the same discovery twice.
+        /// </summary>
+        public static bool PhilosophyFreeAdvancesPaid { get; set; }
+
+        /// <summary>
+        /// The discovery record as plain numbers, one entry per advance in the
+        /// rules: the civilisation that found it first, or -1 for nobody. This is
+        /// what the save carries, because the record itself is process memory and
+        /// a reload starts with none of it.
+        /// </summary>
+        public static int[] DiscoveryRecord(IGame game) =>
+            Researched(game).Select(research => research.DiscoveredBy).ToArray();
+
+        /// <summary>
+        /// Puts a saved discovery record back over the fresh one a setup made.
+        /// A record absent from the save -- an older file -- leaves the record as
+        /// it is, except that a civilisation already holding Philosophy with no
+        /// discoverer recorded is attributed to no one: the free advances are not
+        /// paid a second time, and nobody is told who found it.
+        /// </summary>
+        public static void RestoreAdvanceDiscovery(IGame game, int[]? discoveredBy)
+        {
+            var research = Researched(game);
+            if (discoveredBy != null)
+            {
+                for (var index = 0; index < research.Length && index < discoveredBy.Length; index++)
+                {
+                    research[index].DiscoveredBy = discoveredBy[index];
+                }
+            }
+
+            var philosophy = PhilosophyIndex(game.Rules);
+            if (philosophy is { } philosophyIndex && research[philosophyIndex].DiscoveredBy == -1 &&
+                game.AllCivilizations.Any(civilization => HasTech(civilization, philosophyIndex)))
+            {
+                research[philosophyIndex].DiscoveredBy = UnknownDiscoverer;
+            }
+        }
+
+        /// <summary>
+        /// A discovery nobody can be named as: no civilisation id matches it, so
+        /// the first-discoverer checks read as "not yours" for everybody.
+        /// </summary>
+        private const int UnknownDiscoverer = -2;
+
         public static void SetupTech(this Game game)
         {
             _researched = game.Rules.Advances.OrderBy(a=>a.Index).Select(a=> new AdvanceResearch()).ToArray();
-            
+            PhilosophyFreeAdvancesPaid = false;
+
             _mapSizeAdjustment = game.TotalMapArea / 1000;
 
             foreach (var civilization in game.AllCivilizations)
@@ -174,7 +223,7 @@ namespace RhyCiv.Engine.Advances
         public static void PhilosophyFreeAdvanceGrant(this IGame game, Civilization civ)
         {
             var philosophy = PhilosophyIndex(game.Rules);
-            if (philosophy is null || !game.PhilosophyDiscoveredBy(civ))
+            if (philosophy is null || !game.PhilosophyDiscoveredBy(civ) || PhilosophyFreeAdvancesPaid)
             {
                 return;
             }
@@ -191,6 +240,11 @@ namespace RhyCiv.Engine.Advances
             {
                 game.GiveAdvance(advance.Index, civ);
             }
+
+            // Paid once per game, and the payment is part of the save: a reload
+            // must not be able to hand the first discoverer its two advances a
+            // second time.
+            PhilosophyFreeAdvancesPaid = true;
         }
 
         /// <summary>
@@ -248,13 +302,19 @@ namespace RhyCiv.Engine.Advances
                 {
                     if (civilization.Epoch < effect.Value)
                     {
+                        // The knowledge array can be shorter than the rules -- a
+                        // save trims trailing false values and loading accepts the
+                        // compact array -- so the siblings are read through the
+                        // bounds-aware check. The advance being granted is not in
+                        // the array yet; it is set below, so it counts as known
+                        // here by its index.
                         var hasAllEpochTechs = game.Rules.Advances.Where(a =>
-                            a.Effects.ContainsKey(Effects.EpochTech) && a.Effects[Effects.EpochTech] == effect.Value).All(a=>a.Index == advanceIndex || civilization.Advances[a.Index]);
+                            a.Effects.ContainsKey(Effects.EpochTech) && a.Effects[Effects.EpochTech] == effect.Value).All(a=>a.Index == advanceIndex || HasTech(civilization, a.Index));
                         if (hasAllEpochTechs)
                         {
                             civilization.Epoch = effect.Value;
                         }
-                    } 
+                    }
                 }
                 else
                 {

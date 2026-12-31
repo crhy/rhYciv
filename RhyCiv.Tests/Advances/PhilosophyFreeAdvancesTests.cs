@@ -1,6 +1,10 @@
+using System.Text.Json;
 using RhyCiv.Engine;
 using RhyCiv.Engine.Advances;
 using RhyCiv.Engine.Diplomacy;
+using RhyCiv.Engine.IO;
+using RhyCiv.Engine.SaveLoad;
+using RhyCiv.Engine.SaveLoad.SavFile;
 using RhyCiv.Engine.UnitActions;
 using RhyCiv.Tests.Mocks;
 using RhyCiv.Tests.TestFiles;
@@ -22,12 +26,17 @@ namespace RhyCiv.Tests.Advances;
 /// rules keep their own order (the same trap as #169's Monarchy).
 /// </para>
 /// </summary>
-public class PhilosophyFreeAdvancesTests
+public class PhilosophyFreeAdvancesTests : IDisposable
 {
+    private readonly string _directory =
+        Directory.CreateTempSubdirectory("rhyciv-philosophy-").FullName;
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
     [Fact]
     public void TheFirstCivToDiscoverPhilosophy_GainsTwoMoreAdvances()
     {
-        var (game, civ, player, rules, philosophy) = AtTheResearchTable();
+        var (game, _, rules, civ, player, philosophy) = AtTheResearchTable();
         var before = Snapshot(civ);
         var owed = TwoCheapest(rules, civ, philosophy);
         Assert.Equal(2, owed.Count);
@@ -43,7 +52,7 @@ public class PhilosophyFreeAdvancesTests
     [Fact]
     public void ACivDiscoveringPhilosophyAfterSomebodyElse_GainsOnlyItself()
     {
-        var (game, civ, player, rules, philosophy) = AtTheResearchTable();
+        var (game, _, rules, civ, player, philosophy) = AtTheResearchTable();
 
         // A rival has the discovery first; it is not barred from it either,
         // which is what the grant's first-discovery guard reads.
@@ -64,7 +73,7 @@ public class PhilosophyFreeAdvancesTests
     [Fact]
     public void TheFreeAdvances_AreNeverOnesTheCivIsBarredFrom()
     {
-        var (game, civ, player, rules, philosophy) = AtTheResearchTable();
+        var (game, _, rules, civ, player, philosophy) = AtTheResearchTable();
 
         // Move the cheapest advance the civ would have taken into a group of
         // its own and bar that group: the grant has to step past it to the next
@@ -90,6 +99,177 @@ public class PhilosophyFreeAdvancesTests
             Assert.NotEqual(AdvanceGroupAccess.Prohibited,
                 GroupAccess(civ, rules.Advances[gained].AdvanceGroup));
         }
+    }
+
+    /// <summary>
+    /// The discovery and the payment are the game's own history (#206): they used
+    /// to live only in process memory, so a reload forgot who found Philosophy and
+    /// was free to pay the two advances again -- and every civilisation after the
+    /// reload read the empty record as its own first discovery.
+    /// </summary>
+    [Fact]
+    public void TheDiscoveryAndThePayment_RideTheSaveAndAreNotPaidTwice()
+    {
+        var (game, ruleset, rules, civ, player, philosophy) = AtTheResearchTable();
+        DiscoverPhilosophy(game, civ, player, philosophy);
+
+        Assert.True(game.PhilosophyDiscoveredBy(civ));
+        Assert.True(AdvanceFunctions.PhilosophyFreeAdvancesPaid);
+
+        var reloaded = SaveAndLoad(game, ruleset);
+        var reloadedCiv = reloaded.AllCivilizations.First(other => other.Id == civ.Id);
+
+        Assert.True(reloaded.PhilosophyDiscoveredBy(reloadedCiv));
+        Assert.True(AdvanceFunctions.PhilosophyFreeAdvancesPaid);
+
+        // The rival is beaten to Philosophy on the far side of the reload: it is
+        // told about the discovery and paid nothing for it.
+        var rival = Rival(reloaded);
+        var rivalBefore = Snapshot(rival);
+        reloaded.GiveAdvance(philosophy, rival);
+        reloaded.PhilosophyFreeAdvanceGrant(rival);
+        Assert.Equal(new[] { philosophy }, Gained(rival, rivalBefore));
+
+        // And the holder is not handed its two advances a second time either.
+        var holderBefore = Snapshot(reloadedCiv);
+        reloaded.PhilosophyFreeAdvanceGrant(reloadedCiv);
+        Assert.Empty(Gained(reloadedCiv, holderBefore));
+    }
+
+    /// <summary>
+    /// A save written before the record existed carries neither the discoverers
+    /// nor the payment. The holder keeps what it learned, nobody is named as the
+    /// discoverer, and the free advances are owed to whoever discovers Philosophy
+    /// next -- not to the holder, which already has them and is not named.
+    /// </summary>
+    [Fact]
+    public void ALegacySaveWithoutTheRecord_KeepsTheHolderAndNamesNobody()
+    {
+        var (game, ruleset, rules, civ, player, philosophy) = AtTheResearchTable();
+        DiscoverPhilosophy(game, civ, player, philosophy);
+
+        var path = Path.Combine(_directory, "legacy-philosophy.sav");
+        Write(game, ruleset, path);
+        File.WriteAllText(path, WithoutProperties(File.ReadAllText(path),
+            "AdvancesDiscoveredBy", "PhilosophyFreeAdvancesPaid"));
+
+        var reloaded = new JsonSavFile().LoadGame(File.ReadAllBytes(path), ruleset,
+            RulesParser.ParseRules(ruleset));
+        var reloadedCiv = reloaded.AllCivilizations.First(other => other.Id == civ.Id);
+
+        Assert.True(AdvanceFunctions.HasTech(reloadedCiv, philosophy));
+        Assert.False(reloaded.PhilosophyDiscoveredBy(reloadedCiv));
+        Assert.False(AdvanceFunctions.PhilosophyFreeAdvancesPaid);
+
+        var holderBefore = Snapshot(reloadedCiv);
+        reloaded.PhilosophyFreeAdvanceGrant(reloadedCiv);
+        Assert.Empty(Gained(reloadedCiv, holderBefore));
+
+        var rival = Rival(reloaded);
+        var rivalBefore = Snapshot(rival);
+        reloaded.GiveAdvance(philosophy, rival);
+        reloaded.PhilosophyFreeAdvanceGrant(rival);
+
+        // With nobody named as the discoverer the two advances are owed to no one:
+        // the holder already has them and is not named, and the rival's discovery
+        // is not the first either. What survives is the holder's own knowledge.
+        Assert.Equal(new[] { philosophy }, Gained(rival, rivalBefore));
+    }
+
+    /// <summary>
+    /// Drives Philosophy home the way a completed research does: the civilisation
+    /// is researching it and has more science than any cost it can meet, so the
+    /// turn's research resolution grants it and pays the discoverer.
+    /// </summary>
+    private static void DiscoverPhilosophy(Game game, Civilization civ, MockPlayer player, int philosophy)
+    {
+        civ.ReseachingAdvance = philosophy;
+        civ.Science = ResearchEnough;
+        game.CitiesTurn(player);
+
+        Assert.True(AdvanceFunctions.HasTech(civ, philosophy));
+    }
+
+    private static Civilization Rival(IGame game) =>
+        game.AllCivilizations.First(civilization =>
+            civilization.Id != game.GetPlayerCiv.Id && civilization.Alive &&
+            civilization.PlayerType != PlayerType.Barbarians);
+
+    private IGame SaveAndLoad(Game game, Ruleset ruleset)
+    {
+        var path = Path.Combine(_directory, "roundtrip.sav");
+        Write(game, ruleset, path);
+        return new JsonSavFile().LoadGame(File.ReadAllBytes(path), ruleset,
+            RulesParser.ParseRules(ruleset));
+    }
+
+    private static void Write(Game game, Ruleset ruleset, string path)
+    {
+        var serializer = new GameSerializer();
+        AtomicFile.Write(path,
+            stream => serializer.Write(stream, game, ruleset, new Dictionary<string, string>()));
+    }
+
+    /// <summary>
+    /// The save text with the named properties removed everywhere, the way an
+    /// older build wrote it: a legacy fixture for the migration test.
+    /// </summary>
+    private static string WithoutProperties(string text, params string[] names)
+    {
+        using var document = JsonDocument.Parse(text);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            WriteWithout(document.RootElement, writer, names);
+        }
+
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteWithout(JsonElement element, Utf8JsonWriter writer, string[] names)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            element.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            if (names.Contains(property.Name))
+            {
+                continue;
+            }
+
+            writer.WritePropertyName(property.Name);
+            WriteValueWithout(property.Value, writer, names);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteValueWithout(JsonElement value, Utf8JsonWriter writer, string[] names)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            WriteWithout(value, writer, names);
+            return;
+        }
+
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            writer.WriteStartArray();
+            foreach (var item in value.EnumerateArray())
+            {
+                WriteValueWithout(item, writer, names);
+            }
+
+            writer.WriteEndArray();
+            return;
+        }
+
+        value.WriteTo(writer);
     }
 
     [Fact]
@@ -118,10 +298,11 @@ public class PhilosophyFreeAdvancesTests
     /// A fresh shipped-ruleset game with the local civilisation at the research
     /// table: a city to pay for research, and Philosophy not yet known.
     /// </summary>
-    private static (Game Game, Civilization Civ, MockPlayer Player, Rules Rules, int Philosophy)
+    private static (Game Game, Ruleset Ruleset, Rules Rules, Civilization Civ,
+                        MockPlayer Player, int Philosophy)
         AtTheResearchTable()
     {
-        var (game, _, rules) = CleanRoomGameFactory.CreateGame();
+        var (game, ruleset, rules) = CleanRoomGameFactory.CreateGame();
         var player = new MockPlayer(game.GetPlayerCiv);
         game.ConnectPlayer(player);
         var civ = game.GetPlayerCiv;
@@ -138,7 +319,7 @@ public class PhilosophyFreeAdvancesTests
         Assert.NotEqual(AdvanceGroupAccess.Prohibited,
             GroupAccess(civ, rules.Advances[philosophy].AdvanceGroup));
 
-        return (game, civ, player, rules, philosophy);
+        return (game, ruleset, rules, civ, player, philosophy);
     }
 
     /// <summary>

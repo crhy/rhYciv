@@ -36,6 +36,8 @@ namespace RhyCiv.Engine
         // Technologies
         public byte[] CivFirstDiscoveredTech { get; set; } = [];
         public bool[,] CivsDiscoveredTechs { get; set; } = new bool[0, 0];
+        public int[]? AdvancesDiscoveredBy { get; set; }
+        public bool PhilosophyFreeAdvancesPaid { get; set; }
 
         // Wonders
         public short[] WonderCity { get; set; } = [];
