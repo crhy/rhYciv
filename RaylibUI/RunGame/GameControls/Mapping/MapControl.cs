@@ -9,6 +9,7 @@ using Raylib_CSharp.Textures;
 using RaylibUI.BasicTypes.Controls;
 using RaylibUI.RunGame.GameControls.Mapping.Views;
 using RaylibUI.RunGame.GameModes;
+using RaylibUtils;
 using Model;
 using Model.Core;
 using Model.Core.Mapping;
@@ -247,80 +248,11 @@ public class MapControl : BaseControl
 
         var map = _gameScreen.CurrentMap;
         var dim = _gameScreen.TileCache.GetDimensions(map, _gameScreen.Zoom);
-        var clickedTilePosition = clickPosition - new Vector2(_padding.Left, _padding.Top) + _currentView.Offsets;
-        var y = Math.DivRem((int)clickedTilePosition.Y, dim.HalfHeight, out var yRemainder);
-        var odd = y % 2 == 1;
-        var clickX = (int)(odd ? clickedTilePosition.X - dim.HalfWidth : clickedTilePosition.X);
-        if (clickX < 0)
-        {
-            if (map.Flat)
-            {
-                clickX = 0;
-            }
-            else
-            {
-                clickX += dim.TotalWidth;
-            }
-        }
-        else if (clickX > dim.TotalWidth)
-        {
-            if (map.Flat)
-            {
-                clickX = dim.TotalWidth - 1;
-            }
-            else
-            {
-                clickX -= dim.TotalWidth;
-            }
-        }
+        var tile = MapMath.ScreenToTile(clickPosition - new Vector2(_padding.Left, _padding.Top),
+            _currentView.Offsets, dim, map.Flat, map.Tile.GetLength(0), map.Tile.GetLength(1),
+            _currentView.Xshift, map.XDim);
 
-        var x = Math.DivRem(clickX, dim.TileWidth, out var xRemainder);
-
-        if (xRemainder < dim.HalfWidth && y > 0)
-        {
-            if (yRemainder *  dim.HalfWidth + xRemainder *  dim.HalfHeight < dim.DiagonalCut)
-            {
-                y -= 1;
-                if (!odd)
-                {
-                    x -= 1;
-                    if (x < 0)
-                    {
-                        x = map.Flat ? 0 : map.Tile.GetLength(0) - 1;
-                    }
-                }
-            }
-        }
-        else if (xRemainder > dim.HalfWidth)
-        {
-            if ((dim.TileWidth - xRemainder) *  dim.HalfHeight + yRemainder *  dim.HalfWidth < dim.DiagonalCut)
-            {
-                y -= 1;
-                if (odd)
-                {
-                    x += 1;
-                    if (x == map.Tile.GetLength(0))
-                    {
-                        if (map.Flat)
-                        {
-                            x -= 1;
-                        }
-                        else
-                        {
-                            x = 0;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (0 <= y && y < map.Tile.GetLength(1))
-        {
-            x = Utils.WrapNumber(2 * x + _currentView.Xshift, 2 * map.XDim) / 2;
-            return map.Tile[x, y];
-        }
-
-        return null;
+        return tile is { } position ? map.Tile[position.X, position.Y] : null;
     }
 
     private void MapViewChange(Tile tile)
@@ -795,13 +727,8 @@ public class MapControl : BaseControl
         }
     }
 
-    private Vector2 TileCenter(Tile tile, MapDimensions dimensions)
-    {
-        var column = Utils.WrapNumber(tile.XIndex - _currentView.Xshift / 2, tile.Map.XDim);
-        return new Vector2(
-            column * dimensions.TileWidth + tile.Odd * dimensions.HalfWidth + dimensions.HalfWidth,
-            tile.Y * dimensions.HalfHeight + dimensions.HalfHeight) - _currentView.Offsets;
-    }
+    private Vector2 TileCenter(Tile tile, MapDimensions dimensions) =>
+        MapMath.TileCenter(tile, dimensions, _currentView.Xshift, _currentView.Offsets);
 
     private static bool IsControlDown() =>
         Input.IsKeyDown(KeyboardKey.LeftControl) || Input.IsKeyDown(KeyboardKey.RightControl);

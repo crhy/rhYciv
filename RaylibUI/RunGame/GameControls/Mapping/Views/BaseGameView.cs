@@ -158,18 +158,7 @@ public abstract class BaseGameView : IGameView
             {
                 if (ypos >= -dim.TileHeight)
                 {
-                    var xpos = -_offsets.X + (row % 2 * dim.HalfWidth);
-                    if (!map.Flat && xpos + dim.TotalWidth < ViewWidth)
-                    {
-                        if (ViewWidth >= dim.TotalWidth)
-                        {
-                            xpos = -_offsets.X + (row % 2 * dim.HalfWidth);
-                        }
-                        else
-                        {
-                            xpos += dim.TotalWidth;
-                        }
-                    }
+                    var xpos = MapMath.RowStartX(row % 2, _offsets.X, dim.HalfWidth, dim.TotalWidth, ViewWidth, map.Flat);
 
                     for (var col = _xShift / 2; col < _xShift / 2 + map.XDim; col++)
                     {
@@ -317,17 +306,17 @@ public abstract class BaseGameView : IGameView
         try
         {
             // Below the last row, for as long as the rows still reach the view.
-            for (var row = rowCount; row * dim.HalfHeight - offsetY <= viewHeight; row++)
+            for (var row = rowCount; MapMath.RowTop(row, offsetY, dim.HalfHeight) <= viewHeight; row++)
             {
                 DrawFillerRow(destination, filler, fastCompose, dim, renderScale, offsetX,
-                    row * dim.HalfHeight - offsetY, row % 2, columnStart, columnCount, flat, viewWidth);
+                    MapMath.RowTop(row, offsetY, dim.HalfHeight), row % 2, columnStart, columnCount, flat, viewWidth);
             }
 
             // Above the first row, for as long as they reach down into the view.
-            for (var row = -1; row * dim.HalfHeight - offsetY + dim.TileHeight > 0; row--)
+            for (var row = -1; MapMath.RowTop(row, offsetY, dim.HalfHeight) + dim.TileHeight > 0; row--)
             {
                 DrawFillerRow(destination, filler, fastCompose, dim, renderScale, offsetX,
-                    row * dim.HalfHeight - offsetY, ((row % 2) + 2) % 2, columnStart, columnCount, flat, viewWidth);
+                    MapMath.RowTop(row, offsetY, dim.HalfHeight), ((row % 2) + 2) % 2, columnStart, columnCount, flat, viewWidth);
             }
         }
         finally
@@ -345,18 +334,7 @@ public abstract class BaseGameView : IGameView
         MapDimensions dim, float renderScale, float offsetX, float ypos, int parity,
         int columnStart, int columnCount, bool flat, int viewWidth)
     {
-        var xpos = -offsetX + parity * dim.HalfWidth;
-        if (!flat && xpos + dim.TotalWidth < viewWidth)
-        {
-            if (viewWidth >= dim.TotalWidth)
-            {
-                xpos = -offsetX + parity * dim.HalfWidth;
-            }
-            else
-            {
-                xpos += dim.TotalWidth;
-            }
-        }
+        var xpos = MapMath.RowStartX(parity, offsetX, dim.HalfWidth, dim.TotalWidth, viewWidth, flat);
 
         for (var col = columnStart; col < columnStart + columnCount; col++)
         {

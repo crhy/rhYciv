@@ -23,6 +23,7 @@ using RaylibUI.RunGame.GameControls.Menu;
 using RaylibUI.RunGame.GameModes;
 using RaylibUI.Initialization;
 using Raylib_CSharp.Interact;
+using RaylibUtils;
 
 namespace RaylibUI.RunGame;
 
@@ -115,23 +116,10 @@ public class GameScreen : BaseScreen
     /// <summary>
     /// Source pixels to compose per logical tile pixel: enough to cover the zoom
     /// and the display's own density, so nothing is ever upscaled on the way to
-    /// the screen.
+    /// the screen. The maths is <see cref="MapMath.TerrainRenderScaleFor"/>.
     /// </summary>
-    private static int TerrainRenderScaleFor(int zoom)
-    {
-        var drawnScale = ImageUtils.ZoomScale(zoom) * DisplayScale.Factor;
-
-        // Doubling bands rather than an exact match: rebuilding a terrain set
-        // resizes every base texture and recomposes every overlay, so it must not
-        // happen on each notch of the mouse wheel.
-        var scale = 1;
-        while (scale < drawnScale && scale < TerrainLoader.MaximumTerrainRenderScale)
-        {
-            scale *= 2;
-        }
-
-        return Math.Clamp(scale, 1, TerrainLoader.MaximumTerrainRenderScale);
-    }
+    private static int TerrainRenderScaleFor(int zoom) =>
+        MapMath.TerrainRenderScaleFor(zoom, DisplayScale.Factor, TerrainLoader.MaximumTerrainRenderScale);
     public TileTextureCache TileCache { get; }
     
     public LocalPlayer Player => _player;

@@ -178,6 +178,11 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   at least 2 comma-separated fields, found 1 ("Halt")` — instead of an
   `IndexOutOfRangeException` or a `FormatException` some time after startup, with no
   hint of which file or line to fix (#67).
+- The map's geometry is now pure maths in `RaylibUtils/MapMath.cs` — the zoom
+  factor and its bands, where a tile sits on screen, which tile is under a point of
+  the view, and where the rows of the diamond grid start — out of the render path
+  and pinned by tests: the centre of every tile of the generated world, given back
+  to the hit test, finds that tile (#67, review section 4).
 
 ### Diplomacy
 

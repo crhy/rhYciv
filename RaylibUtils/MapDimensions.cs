@@ -1,4 +1,4 @@
-namespace RaylibUI.RunGame.GameControls.Mapping;
+namespace RaylibUtils;
 
 public record MapDimensions
 {
