@@ -58,6 +58,27 @@ public class SaveRoundTripTests : IDisposable
     }
 
     [Fact]
+    public void SupportTroopsInCity_SurvivesTheRoundTrip()
+    {
+        // The per-city "support troops" option (#158) is a city flag the player
+        // ticks in the city window. Ticking it must survive a save and load, or
+        // the option silently switches itself off every time the game is reopened.
+        var (game, ruleset, _) = CleanRoomGameFactory.CreateGame();
+        game.ConnectPlayer(new MockPlayer(game.GetPlayerCiv));
+
+        var civ = game.GetPlayerCiv;
+        var settler = civ.Units.First(unit => !unit.Dead);
+        var city = CityActions.BuildCity(settler, game, "SupportFlag");
+        city.SupportTroopsInCity = true;
+
+        var reloaded = SaveAndLoad(game, ruleset);
+        var reloadedCiv = reloaded.AllCivilizations.First(c => c.Id == civ.Id);
+        var reloadedCity = reloadedCiv.Cities.Single();
+
+        Assert.True(reloadedCity.SupportTroopsInCity);
+    }
+
+    [Fact]
     public void ScriptDataOnAUnit_SurvivesTheRoundTrip()
     {
         // Extended data is a dictionary, and the save writer treated every

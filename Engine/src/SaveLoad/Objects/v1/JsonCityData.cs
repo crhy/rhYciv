@@ -38,6 +38,7 @@ public class JsonCityData
         SpecialistTypes = city.SpecialistTypes.Clamp();
         CommoditySupplied = city.CommoditySupplied?.Select(c=>c.Id).ToArray();
         CommodityDemanded = city.CommodityDemanded?.Select(c=>c.Id).ToArray();
+        SupportTroopsInCity = city.SupportTroopsInCity;
         TradeRoutePartnerCity = city.TradeRoutePartnerCity;
         CommodityInRoute = city.CommodityInRoute != null ? city.CommodityInRoute.Select(c=>c.Id).ToArray() : null;
         Workers = city.Location.Map.CityRadius(city.Location, true).Select(c=> c != null && c.WorkedBy == city).ToArray().Clamp();
@@ -76,6 +77,13 @@ public class JsonCityData
     
     public int[]? CommoditySupplied { get; set; }
     public int[]? CommodityDemanded { get; set; }
+
+    /// <summary>
+    /// The per-city "support troops" option (#158). Absent from saves written
+    /// before it existed, which load as false -- the option was not there to be
+    /// turned on.
+    /// </summary>
+    public bool SupportTroopsInCity { get; set; }
     public int[]? TradeRoutePartnerCity { get; set; }
     public int[]? CommodityInRoute { get; set; }
     public bool[] Workers { get; set; } = [];

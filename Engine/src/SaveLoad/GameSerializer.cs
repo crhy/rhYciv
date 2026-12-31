@@ -222,6 +222,7 @@ public class GameSerializer
                 .Select(c => rules.CaravanCommoditie[c]).ToArray(),
             CommodityDemanded = cityData.CommodityDemanded?.Where(c => c < rules.CaravanCommoditie.Length)
                 .Select(c => rules.CaravanCommoditie[c]).ToArray(),
+            SupportTroopsInCity = cityData.SupportTroopsInCity,
             //CommodityInRoute = commodityInRoute.Select(c => (CommodityType)c).ToArray(),
             TradeRoutePartnerCity = cityData.TradeRoutePartnerCity,
             //Science = science,    //what does this mean???
