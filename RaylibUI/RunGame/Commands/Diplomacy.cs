@@ -570,6 +570,17 @@ public class Diplomacy(GameScreen gameScreen) : IGameCommand
                 return;
             }
 
+            // Whether the trade happens is the other leader's call, made on how they
+            // feel about us: a cold court turns it down with a sentence, and nothing
+            // crosses either way.
+            if (!DiplomacyFunctions.WouldAccept(game, us, other,
+                    DiplomacyFunctions.Proposal.ExchangeKnowledge))
+            {
+                Step("KNOWLEDGEREFUSED", (_, _, _, _) => { }, replaceStrings: [other.Adjective]);
+                ReturnToAudience(other);
+                return;
+            }
+
             var exchanged = DiplomacyFunctions.ExchangeKnowledge(game, us, other);
 
             // The other court books the goodwill, as it does for a gift received.

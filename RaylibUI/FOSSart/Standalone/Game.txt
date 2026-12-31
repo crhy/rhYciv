@@ -1140,6 +1140,12 @@ The %STRING0 accept what was sent and will remember it. Goodwill is not a treaty
 @button=Ok
 The %STRING0 have taken what you knew and given you what they knew. Neither court parts with less than it came in with, and each has read the other's mind a little further; a court that has been taught by you is slower to be turned against you.
 
+@KNOWLEDGEREFUSED
+@title=The Exchange Is Declined
+@width=420
+@button=Ok
+We have no interest in exchanging knowledge at this time. The %STRING0 keep what they know to themselves; nothing crosses either way, and the audience goes on.
+
 @DIPLOMACY
 @title=Diplomacy
 @width=360

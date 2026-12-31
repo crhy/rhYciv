@@ -14,6 +14,9 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   and leaves holding the other's picture of it, the number of squares and cities
   each side would gain is quoted before the player commits, and a cold leader
   declines in a sentence with a reason in it (#179).
+- The exchange of knowledge is answered the same way: the court's own view of the
+  proposer decides it, and a court colder than Uncooperative declines with a sentence
+  instead of the trade happening anyway and the player left to guess (#201).
 - The Foreign Advisor reports what the ministry already knows about every civilisation
   still on the board — their court's rank, the treaty in force, the embassy, whether
   the two have met, what each side knows that the other does not, and what it would
