@@ -15,6 +15,6 @@ public class Barbarity : SimpleSettingsDialog
     protected override string SetConfigValue(DialogResult result, DialogElements? dialog)
     {
         Initialization.ConfigObject.BarbarianActivity = result.SelectedIndex;
-        return SelectRules.Title;
+        return SelectGender.Title;
     }
 }
