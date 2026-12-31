@@ -118,6 +118,7 @@ public class JsonCityData
     /// Nullable so an older save reads as -1 (never) while an explicit zero --
     /// a lift taken on the game's first turn -- is kept.
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(ForgivingNullableConverter<int>))]
     public int? AirliftTurn { get; set; }
 
     public bool[] Workers { get; set; } = [];

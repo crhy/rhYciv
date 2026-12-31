@@ -63,6 +63,18 @@ jobs:
         shell: bash
         run: python3 -m pip install --quiet --disable-pip-version-check numpy pillow
 
+      # The leak check runs the built program under Xvfb, and raylib needs GLX
+      # there: without it the program dies before its first churn cycle and the
+      # check reports nothing useful (#206). Probing it here names the missing
+      # piece; installing xvfb also makes sure the gate itself can run headless.
+      - name: Check GLX under Xvfb
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb mesa-utils
+          xvfb-run -a glxinfo -B
+
       - name: Run the quality gate
         shell: bash
         run: scripts/quality_gate.sh

@@ -45,7 +45,22 @@ def make_stub(directory: Path, name: str, transcript: str) -> Path:
     return path
 
 
-def run_stub(stub: Path) -> tuple[list[int], int]:
+def make_crashing_stub(directory: Path, name: str) -> Path:
+    """A program that says what it said before it died, and the code it died with.
+
+    This is the shape #206 reports under Xvfb without GLX: GLFW complains, then
+    the process segfaults before any churn cycle has run.
+    """
+    path = directory / name
+    path.write_text("import sys\n"
+                    "sys.stdout.write('TEXTURE: [ID 7] Texture loaded successfully (64x64)\\n')\n"
+                    "sys.stdout.write('GLFW Error 65542: GLX unsupported\\n')\n"
+                    "sys.stdout.flush()\n"
+                    "sys.exit(139)\n")
+    return path
+
+
+def run_stub(stub: Path) -> tuple[list[int], int, list[str], int | None]:
     proc = subprocess.Popen([sys.executable, str(stub)],
                             stdout=subprocess.PIPE, text=True,
                             start_new_session=os.name != "nt")
@@ -96,6 +111,23 @@ def main() -> int:
 
         if tlc.evaluate([], 0)[0] is not None:
             failures.append("no cycles ran should mean the harness did not run")
+
+        # A program that dies before the first cycle: the report has to carry the
+        # code it exited with and what it printed, which is the only way to tell
+        # "no GLX" from "the harness is simply slow" (#206).
+        crashing = run_stub(make_crashing_stub(build, "crashing"))
+        by_cycle, live, tail, exit_code = crashing
+        verdict, message = tlc.evaluate(by_cycle, live, tail, exit_code)
+        if verdict is not None:
+            failures.append(f"a program that died early was judged as having run: {crashing}")
+        if exit_code != 139:
+            failures.append(f"the crash's exit code was not carried through: {exit_code}")
+        if not tail or "GLX" not in "\n".join(tail):
+            failures.append(f"the crash's output was not kept as a tail: {tail}")
+        if "code 139" not in message:
+            failures.append(f"the early-stop message does not carry the exit code: {message}")
+        if "GLX" not in message:
+            failures.append(f"the early-stop message does not carry the program's own output: {message}")
 
     if failures:
         for failure in failures:

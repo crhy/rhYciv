@@ -1,6 +1,7 @@
 using RhyCiv.Engine.SaveLoad;
 using Model.Constants;
 using Model.Core;
+using Model.Core.GameRules;
 using Moq;
 
 namespace RhyCiv.Tests.SaveLoad;
@@ -55,6 +56,9 @@ public class JsonGameDataTests
         var game = new Mock<IGame>();
         game.Setup(g => g.Date).Returns(date.Object);
         game.Setup(g => g.CitiesBuiltSoFar).Returns(citiesBuiltSoFar);
+        // Saving records who discovered what, which is read off the rules' advance
+        // list: a game with no rules to read is not a game the serializer can write.
+        game.Setup(g => g.Rules).Returns(new Rules { Advances = [] });
         return game.Object;
     }
 }
