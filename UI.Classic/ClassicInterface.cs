@@ -288,7 +288,15 @@ public abstract class ClassicInterface(IMain main) : IUserInterface
         new(name: "Trade",
             largeImage: ResourceIcon("trade"),
             smallImage: ResourceIcon("trade"),
-            lossImage: ResourceIcon("trade_loss"))
+            lossImage: ResourceIcon("trade_loss")),
+        // Gold is here too because two places draw it beside a number -- the
+        // city window's improvement rows and the Civilopedia's maintenance line --
+        // and both used to take the 14-pixel flat yellow ellipse out of the ICONS
+        // sheet (#182). It has no loss state, so it carries the same art three ways.
+        new(name: "Gold",
+            largeImage: ResourceIcon("gold"),
+            smallImage: ResourceIcon("gold"),
+            lossImage: ResourceIcon("gold"))
     };
 
     public PopupBox? GetDialog(string dialogName)

@@ -275,7 +275,7 @@ public sealed class CivilopediaInfo : BaseControl
                     (int)prereqLabel.Location.X + prereqLabel.Width, (int)offsetY);
                 Controls.Add(maintLabel);
 
-                var goldImg = new ImageBox(window, new(active.PicSources["gold,large"][0]), true);
+                var goldImg = ResourceIcon(window, active, "Gold", maintLabel.Height);
                 goldImg.Location = new((int)maintLabel.Location.X + maintLabel.Width, (int)offsetY + (maintLabel.Height - goldImg.Height) / 2f);
                 Controls.Add(goldImg);
 
