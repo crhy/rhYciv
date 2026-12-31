@@ -63,6 +63,9 @@ echo "Checking the rounded corner-disc shore masks and land masks..."
 echo "Checking that the coast tiles join across shared edges and cut their shallows (#155)..."
 "$python_cmd" scripts/test_coast_edge_join_shallows.py
 
+echo "Checking the coast is brighter than the sea and carries a whiteish foam haze (#147)..."
+"$python_cmd" scripts/test_coast_brighter_foam.py
+
 echo "Checking that the river art joins across tile edges..."
 "$python_cmd" scripts/test_river_edge_join_strips.py
 
