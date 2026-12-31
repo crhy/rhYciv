@@ -239,7 +239,13 @@ namespace RaylibUI
                 };
                 foreach (var name in testPopups.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                 {
-                    screen.ShowPopup(name, replaceStrings: fillers,
+                    // The About popup's filler is the version and the community links
+                    // (#107), not a tribe name, so capturing ABOUT shows what the player
+                    // actually sees.
+                    var strings = string.Equals(name, "ABOUT", StringComparison.OrdinalIgnoreCase)
+                        ? new List<string> { RunGame.Commands.AboutGame.VersionAndLinks }
+                        : fillers;
+                    screen.ShowPopup(name, replaceStrings: strings,
                         replaceNumbers: new List<int> { 42, 120, 7 });
                 }
             }

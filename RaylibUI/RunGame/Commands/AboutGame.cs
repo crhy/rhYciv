@@ -31,7 +31,7 @@ public class AboutGame(GameScreen gameScreen) : IGameCommand
     /// community links the project wants surfaced in game (crhy/rhYciv#107).
     /// Verbatim strings keep the invite URLs exactly as written.
     /// </summary>
-    private static string VersionAndLinks =>
+    internal static string VersionAndLinks =>
         $"{BuildVersion}\n\n" +
         "rhYciv.org\n" +
         "rhYciv.com\n" +
