@@ -21,6 +21,12 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Fixed
 
+- Android and iOS no longer fail on the first launch: the data-folder lookup knew only
+  the three desktop platforms and threw `NotImplementedException("Unknown OS Platform")`
+  for anything else, so a mobile build could not write a save, a log or a setting. Both
+  mobile rows resolve to the app's own sandbox folder, and `RHYCIV_DATA_DIR` overrides
+  every row for a build that carries its own extracted data. A test walks all five
+  platforms, and `docs/CROSS-PLATFORM.md` records the matrix #62 asks for.
 - Game > Quit works again: the "Leave the Game" dialog offers "Quit to the main
   menu" and "Quit to the desktop" with the desktop preselected, so Ok leaves the
   game, and the empty picture box beside the text is gone. The choices had never

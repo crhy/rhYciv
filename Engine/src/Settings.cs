@@ -543,21 +543,72 @@ namespace RhyCiv.Engine
             writer.Flush();
         }
         
-        private static string GetLocalAppDataFolder() {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        /// <summary>
+        /// The platforms the support matrix covers. <see cref="OSPlatform"/> has no
+        /// constant for the two mobile ones, so the rows are named here.
+        /// </summary>
+        internal enum DataPlatform
+        {
+            Windows,
+            Linux,
+            Mac,
+            Android,
+            iOS
+        }
+
+        /// <summary>
+        /// The per-user storage root for the platform the build runs on. The platform,
+        /// the environment and the app's own sandbox folder are parameters so the tests
+        /// can walk every supported platform on one machine.
+        /// </summary>
+        internal static string GetLocalAppDataFolder(
+            DataPlatform? platform = null,
+            Func<string, string?>? environment = null,
+            string? personalFolder = null) {
+            var os = platform ?? CurrentPlatform;
+            var env = environment ?? Environment.GetEnvironmentVariable;
+            var sandbox = personalFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+            var overrideDirectory = env("RHYCIV_DATA_DIR");
+            if (!string.IsNullOrEmpty(overrideDirectory))
             {
-                return Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? BasePath;
+                return overrideDirectory;
             }
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            if (os == DataPlatform.Windows)
             {
-                return Environment.GetEnvironmentVariable("XDG_DATA_HOME")
-                    ?? Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? BasePath, ".local", "share");
+                return env("LOCALAPPDATA") ?? BasePath;
+            }
+            if (os == DataPlatform.Linux)
+            {
+                return env("XDG_DATA_HOME")
+                    ?? Path.Combine(env("HOME") ?? BasePath, ".local", "share");
             } 
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            if (os == DataPlatform.Mac)
             {
-                return Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? BasePath, "Library", "Application Support");
+                return Path.Combine(env("HOME") ?? BasePath, "Library", "Application Support");
             }
-            throw new NotImplementedException("Unknown OS Platform");
+            // Android and iOS: no HOME and no shared data directory, so the app's own
+            // sandbox folder is the only writable place.
+            return sandbox;
+        }
+
+        /// <summary>
+        /// The platform this build is running on, named the same way the tests name the
+        /// ones they walk. Android and iOS have no <see cref="OSPlatform"/> constant, so
+        /// they are recognised from the runtime description; anything unrecognised is
+        /// treated as a mobile target, whose sandbox folder is the only writable place.
+        /// </summary>
+        private static DataPlatform CurrentPlatform
+        {
+            get
+            {
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return DataPlatform.Windows;
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return DataPlatform.Linux;
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return DataPlatform.Mac;
+                var description = RuntimeInformation.OSDescription;
+                return description.Contains("iOS", StringComparison.OrdinalIgnoreCase)
+                    ? DataPlatform.iOS
+                    : DataPlatform.Android;
+            }
         }
     }
 }

@@ -2,6 +2,8 @@
 
 - [Gameplay](GAMEPLAY.md): product scope, systems, victory, omissions, controls,
   and known beta gaps.
+- [Cross-platform support](CROSS-PLATFORM.md): the platform matrix — what ships, what
+  a target needs to join it, and where each platform keeps its files.
 - [Architecture and forking](ARCHITECTURE.md): project boundaries, runtime data
   flow, stable IDs, saves, tests, and asset generators.
 - [Clean-room status](CLEAN-ROOM-STATUS.md): redistribution boundary and the
