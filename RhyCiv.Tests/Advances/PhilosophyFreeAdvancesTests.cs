@@ -111,6 +111,41 @@ public class PhilosophyFreeAdvancesTests
         Assert.Null(game.PhilosophyDiscoveredNotice(discoverer));
     }
 
+    /// <summary>
+    /// The sentence above is only worth anything if it reaches the civilisation
+    /// that was beaten to it: this drives the real completed-advance path and
+    /// reads the notice out of the rival's own player, which is where the issue's
+    /// "you should be told as a notification" lands.
+    /// </summary>
+    [Fact]
+    public void TheBeatenCivIsToldWhenSomebodyElseDiscoversPhilosophyFirst()
+    {
+        var (game, civ, player, rules, philosophy) = AtTheResearchTable();
+
+        // The shipped template carries one rival besides the local civ and the
+        // barbarians, and the two have not met: the rival is told about a
+        // faraway land rather than by name.
+        var rival = game.AllCivilizations.First(other =>
+            other.Id != civ.Id && other.Alive && other.PlayerType != PlayerType.Barbarians);
+        var rivalPlayer = new MockPlayer(rival);
+        game.ConnectPlayer(rivalPlayer);
+        Assert.False(DiplomacyFunctions.HaveMet(civ, rival));
+
+        // The local civ gets there first, by finishing its own research.
+        var before = Snapshot(civ);
+        civ.ReseachingAdvance = philosophy;
+        civ.Science = ResearchEnough;
+        game.CitiesTurn(player);
+
+        // Philosophy and its two free advances go to the discoverer, which is not
+        // told about itself; the beaten rival hears the faraway-land sentence once.
+        Assert.True(AdvanceFunctions.HasTech(civ, philosophy));
+        Assert.Equal(3, Gained(civ, before).Count);
+        Assert.Equal(new[] { "Philosophy has been discovered in a faraway land." },
+            rivalPlayer.RivalDiscoveryNotices);
+        Assert.Empty(player.RivalDiscoveryNotices);
+    }
+
     /// <summary>Science above any cost a civ at the start of a game can pay.</summary>
     private const int ResearchEnough = 100_000;
 
