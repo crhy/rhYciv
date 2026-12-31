@@ -16,12 +16,10 @@ dropped whole painted scenes onto tiles (nothing joined up). This one keeps the
 painting and bends it:
 
 - The painted channel is a straight, periodic rectangle: u runs along it, v
-  across it, one bank mirrored. The painted strip it was drawn from
-  (`riverwide4.png`) is lost, so the rectangle is reconstructed from the
-  committed straight-channel tile (`river_mask_05_1.png`: the channel running
-  from the NE edge to the SW edge, one period) -- every texel is read back
-  through the same mapping the tile was drawn with, so the regenerated tiles
-  carry the same painting.
+  across it, one bank mirrored. It is read from rhY's painted river scenes
+  (`Rivers/painted/river_NN.png`, shipped with the art set): the straightest
+  stroke supplies it, and its length is folded once along the channel so both
+  tile edges land on the middle of the painting, where it is opaque.
 - Every tile's river runs through the midpoints of the edges it crosses, and
   leaves each edge at right angles. A tile with two connections draws one smooth
   curve from edge to edge; three or four meet at the centre.
@@ -61,9 +59,11 @@ from painted_strip import bilinear
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 OUT = REPOSITORY / "RaylibUI" / "FOSSart" / "Terrain" / "Overlays" / "Rivers"
-# The committed straight-channel tile the painted rectangle is read back from:
-# the channel from the NE edge to the SW edge at the stream gauge.
-SOURCE_TILE = OUT / "river_mask_05_1.png"
+# rhY's painted river scenes, shipped with the art set so the game carries them
+# whether or not rhYcivtextures is on disk. The straightest of them supplies the
+# channel every tile is drawn from.
+PAINTED = OUT / "painted"
+LIVE_PAINTED = Path.home() / "rhYcivtextures" / "rivers"
 
 WIDTH, HEIGHT = 512, 256
 CENTRE = np.array([256.0, 256.0])
@@ -76,15 +76,9 @@ ENDPOINTS = {
 }
 FOUR = ["ne", "se", "sw", "nw"]
 
-# The painted strip, measured in its own ground px (see painted_strip.py). The
-# water runs to about 140 either side of the centreline; beyond it are the
-# banks, and the painting ends at about 235.
-SOURCE_WATER = 140.0
-SOURCE_EDGE = 232.0
-SOURCE_FEATHER = 36.0
-# One period of the channel along its length, and the cross-fade that closes it.
-SOURCE_PERIOD = 1150.0
-SOURCE_FADE = 220.0
+# How far the painted scene's own water runs either side of its centreline, and
+# how far its banks reach, are measured from the painting (see Texture), not
+# fixed here: every scene is a different size.
 
 # Half-width of the water on the map, in ground px, for each gauge. The tile's
 # edge is 362 ground px long. The steps are small: neighbouring tiles are
@@ -96,18 +90,11 @@ BANDS = [("trickle", 17.0), ("stream", 26.0), ("river", 30.0), ("estuary", 34.0)
 # gauge, so it and the mouths sample the channel at the same scale and agree
 # at every edge.
 LEGACY_BAND = 3
-# The committed tiles were drawn at the stream gauge's half-width; the
-# reconstruction reads them back at that width whatever BANDS say now.
-RECON_HALF_WIDTH = 31.0
 
 # Past the waterline the bank's alpha fades towards its outer edge, down to
 # this fraction, so the terrain shows through and the bank reads as damp
 # ground blending into it instead of a band laid on top.
 BANK_ALPHA = 0.45
-
-# How far the reconstruction may drift from the source tile's alpha before the
-# generator refuses to run (see build()).
-GUARD_DRIFT = 12.0
 
 # The slant, in radians, at which every river crosses every tile edge.
 CROSSING = 0.42
@@ -128,77 +115,105 @@ def diamond(gx: np.ndarray, gy: np.ndarray) -> np.ndarray:
     return (edge <= 1.0 + 6.0 / 256.0).astype(np.float64)
 
 
-def channel_at(points: np.ndarray, cumulative: np.ndarray,
-               s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The curve's position and unit tangent at these arc lengths."""
-    tangent = np.gradient(points, axis=0)
-    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-    pos = np.stack([np.interp(s, cumulative, points[:, 0]),
-                    np.interp(s, cumulative, points[:, 1])], axis=-1)
-    tang = np.stack([np.interp(s, cumulative, tangent[:, 0]),
-                     np.interp(s, cumulative, tangent[:, 1])], axis=-1)
-    tang /= np.linalg.norm(tang, axis=-1, keepdims=True)
-    return pos, tang
+def water_half_width(along: np.ndarray, across: np.ndarray,
+                     water: np.ndarray, stations: int = 12) -> float:
+    """How far the painting's water runs either side of the stroke's centreline.
+
+    Measured station by station along the stroke and taken as the median, so one
+    wide bend does not set the width of the whole channel.
+    """
+    edges = np.linspace(along.min(), along.max(), stations + 1)
+    widths = []
+    for index in range(stations):
+        inside = (along >= edges[index]) & (along < edges[index + 1]) & water
+        if inside.sum() >= 5:
+            widths.append(float(np.abs(across[inside]).max()))
+    return float(np.median(widths)) if widths else 1.0
 
 
 class Texture:
     """The painted channel as a periodic rectangle: u in [0, 1), v >= 0.
 
-    The painted strip the tiles were originally drawn from is lost, so the
-    rectangle is reconstructed from the committed straight-channel tile
-    (``river_mask_05_1.png``: the channel from the NE edge to the SW edge, one
-    period). Every texel is read back through the same mapping the tile was
-    drawn with -- the position along the channel and the distance from it --
-    taken from whichever side of the channel lies inside the tile's diamond,
-    so the regenerated tiles carry the same painting, resampled once.
+    Built from one of rhY's painted river scenes, keyed off its magenta matte.
+    The scene's stroke is measured in ground space -- its axis and centre by SVD
+    over the painted pixels -- and resampled into the rectangle: u runs along the
+    stroke, v across it from the centreline to the painting's edge, taken from
+    whichever side of the stroke carries more paint.
+
+    A scene's stroke is shorter than a tile's channel, so u is folded back on
+    itself once across the rectangle. Both tile edges then land on the middle of
+    the stroke, where the painting is opaque, and the channel carries the
+    painting through the tile instead of running off the end of it.
     """
 
-    def __init__(self, tile: Image.Image, nu: int = 1024, nv: int = 192):
-        scale = RECON_HALF_WIDTH / SOURCE_WATER
-        period = SOURCE_PERIOD * scale
-        points = curve_points(ENDPOINTS["ne"], ENDPOINTS["sw"],
-                              crossing(ENDPOINTS["ne"]), crossing(ENDPOINTS["sw"]), 0.42)
-        segment = np.diff(points, axis=0)
-        cumulative = np.concatenate([[0.0], np.cumsum(np.hypot(segment[:, 0], segment[:, 1]))])
-        length = float(cumulative[-1])
-        cycles = max(1, round(length / period))
-        # u in periods, v across the channel in the painting's ground px.
-        uu, vv = np.meshgrid((np.arange(nu) + 0.5) / nu,
-                             (np.arange(nv) + 0.5) / nv * SOURCE_EDGE)
-        pos, tang = channel_at(points, cumulative, uu * length / cycles)
-        normal = np.stack([-tang[..., 1], tang[..., 0]], axis=-1)
-        data = np.asarray(tile.convert("RGBA")).astype(np.float64)
+    def __init__(self, scene: Image.Image, nu: int = 1024, nv: int = 192):
+        data = np.asarray(scene.convert("RGBA")).astype(np.float64)
+        painted_rgb, painted_alpha = data[..., :3], data[..., 3] / 255.0
+        ys, xs = np.nonzero(painted_alpha > 0.5)
+        ground = np.stack([xs + 0.5, (ys + 0.5) * 2.0], axis=1)
+        centre = ground.mean(axis=0)
+        _, _, vt = np.linalg.svd(ground - centre, full_matrices=False)
+        axis, normal = vt[0], vt[1]
+        along = (ground - centre) @ axis
+        across = (ground - centre) @ normal
+        water = painted_rgb[ys, xs, 2] - painted_rgb[ys, xs, 0] > 20
+
+        # The painting's own measures, in its ground px.
+        self.edge = float(np.abs(across).max())
+        self.water = water_half_width(along, across, water)
+        self.period = float(along.max() - along.min())
+
+        # u along the stroke, folded once; v across it.
+        u = -self.period / 2 + (np.arange(nu) + 0.5) / nu * 2 * self.period
+        u = float(along.min()) + self.period - np.abs(self.period - np.mod(u, 2 * self.period))
+        vv = (np.arange(nv) + 0.5) / nv * self.edge
+        uu, vv = np.meshgrid(u, vv)
+
         rgb = np.zeros((nv, nu, 3))
         alpha = np.zeros((nv, nu))
         best = np.full((nv, nu), -1.0)
         for side in (1.0, -1.0):
-            gx = pos[..., 0] + side * normal[..., 0] * (vv * scale)
-            gy = pos[..., 1] + side * normal[..., 1] * (vv * scale)
-            c = bilinear(data, gx, gy / 2.0)
-            a = c[..., 3] / 255.0
+            gx = centre[0] + uu * axis[0] + side * vv * normal[0]
+            gy = centre[1] + uu * axis[1] + side * vv * normal[1]
+            colour = bilinear(painted_rgb, gx, gy / 2.0)
+            a = bilinear(painted_alpha, gx, gy / 2.0)
             take = a > best
-            rgb[take] = c[take, :3]
+            rgb[take] = colour[take]
             alpha[take] = a[take]
             best = np.where(take, a, best)
+        # Smooth the painting along the stroke so its waterline runs on evenly:
+        # two tiles meeting across an edge read the same painting position from
+        # either side, and a jagged edge there reads as a seam between them.
+        sigma = 4.0 * nu / (2 * self.period)      # in texture columns
+        radius = int(3 * sigma)
+        shifts = np.arange(-radius, radius + 1)
+        weight = np.exp(-0.5 * (shifts / sigma) ** 2)
+        weight /= weight.sum()
+        smoothed_rgb = np.zeros_like(rgb)
+        smoothed_alpha = np.zeros_like(alpha)
+        for shift, w in zip(shifts, weight):
+            smoothed_rgb += w * np.roll(rgb, shift, axis=1)
+            smoothed_alpha += w * np.roll(alpha, shift, axis=1)
+        rgb, alpha = smoothed_rgb, smoothed_alpha
         self.rgb = rgb
         self.alpha = alpha
         self.nu, self.nv = nu, nv
 
     def sample(self, u: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         x = np.mod(u, 1.0) * self.nu
-        y = np.clip(v, 0.0, SOURCE_EDGE) / SOURCE_EDGE * self.nv
+        y = np.clip(v, 0.0, self.edge) / self.edge * self.nv
         # Wrap the u axis by padding one column.
         rgb = np.concatenate([self.rgb, self.rgb[:, :1]], axis=1)
         alpha = np.concatenate([self.alpha, self.alpha[:, :1]], axis=1)
         colour = bilinear(rgb, x, y)
-        a = bilinear(alpha, x, y) * (v < SOURCE_EDGE)
+        a = bilinear(alpha, x, y) * (v < self.edge)
         return colour, a
 
 
-def bank_fade(v: np.ndarray) -> np.ndarray:
+def bank_fade(v: np.ndarray, water: float, edge: float) -> np.ndarray:
     """The bank's alpha past the waterline, fading towards its outer edge."""
-    ramp = np.clip((SOURCE_EDGE - v) / (SOURCE_EDGE - SOURCE_WATER), 0.0, 1.0)
-    return np.where(v > SOURCE_WATER, BANK_ALPHA + (1.0 - BANK_ALPHA) * ramp, 1.0)
+    ramp = np.clip((edge - v) / (edge - water), 0.0, 1.0)
+    return np.where(v > water, BANK_ALPHA + (1.0 - BANK_ALPHA) * ramp, 1.0)
 
 
 def rotate(vector: np.ndarray, angle: float) -> np.ndarray:
@@ -301,33 +316,46 @@ def build_fields(gx: np.ndarray, gy: np.ndarray) -> dict:
     return fields
 
 
+def edge_u(field, period: float, mirror: bool = False) -> np.ndarray:
+    """The painting's position along a curve, measured from the nearest tile edge.
+
+    Every channel curve starts (or, when mirrored, ends) on a tile edge, and a
+    tile measures u from that edge, so two tiles meeting across an edge measure
+    the same distance along the same straight crossing and sample the same point
+    of the painting. A two-connection curve touches two edges; mirroring it about
+    its middle keeps both ends reading from their own edge.
+    """
+    if mirror:
+        return np.minimum(field.along, field.length - field.along) / period
+    return field.along / period
+
+
 def river_tile(texture: Texture, fields: dict, mask: int, half_width: float,
                gx: np.ndarray, gy: np.ndarray, with_bank_fade: bool = True) -> Image.Image:
-    scale = half_width / SOURCE_WATER          # map px per source px
-    period = SOURCE_PERIOD * scale             # one loop of the painting on the map
+    scale = half_width / texture.water         # map px per source px
+    period = texture.period * scale            # one loop of the painting on the map
     connected = [FOUR[bit] for bit in range(4) if mask & (1 << bit)]
 
     # Each part: (field, u at every pixel, width factor at every pixel).
     parts = []
     if len(connected) == 2:
         field = fields[connected[0] + connected[1]]
-        cycles = max(1, round(field.length / period))
-        parts.append((field, field.along / field.length * cycles, 1.0))
+        parts.append((field, edge_u(field, period, mirror=True), 1.0))
     elif len(connected) == 1:
         # A river's first tile: it rises here and thins to its source.
         field = fields[connected[0]]
         s = field.along / field.length
         taper = 1.0 - 0.6 * np.clip((s - 0.45) / 0.55, 0.0, 1.0) ** 1.5
-        parts.append((field, field.along / period, taper))
+        parts.append((field, edge_u(field, period), taper))
     elif not connected:
         field = fields["spring"]
         s = field.along / field.length
         taper = 0.45 + 0.55 * np.sin(np.pi * s)
-        parts.append((field, field.along / period, taper))
+        parts.append((field, edge_u(field, period), taper))
     else:
         for name in connected:
             field = fields[name]
-            parts.append((field, field.along / period, 1.0))
+            parts.append((field, edge_u(field, period), 1.0))
 
     best = np.full(gx.shape, np.inf)
     u_best = np.zeros(gx.shape)
@@ -339,7 +367,7 @@ def river_tile(texture: Texture, fields: dict, mask: int, half_width: float,
 
     rgb, alpha = texture.sample(u_best, best)
     if with_bank_fade:
-        alpha = alpha * bank_fade(best)
+        alpha = alpha * bank_fade(best, texture.water, texture.edge)
     alpha = alpha * diamond(gx, gy)
     return to_image(rgb, alpha)
 
@@ -358,15 +386,15 @@ def mouth_tile(texture: Texture, fields: dict, direction: str,
     is what keeps the channel a channel rather than a blob.
     """
     field = fields[direction]
-    scale = BANDS[-1][1] / SOURCE_WATER
+    scale = BANDS[-1][1] / texture.water
     s = field.along
     flare = 1.0 + 1.3 * np.clip((s - 20.0) / 100.0, 0.0, 1.0) ** 1.6
     v = field.distance / (scale * flare)
-    u = s / (SOURCE_PERIOD * scale)
+    u = edge_u(field, texture.period * scale)
     rgb, alpha = texture.sample(u, v)
     fade = np.clip((135.0 - s) / 70.0, 0.0, 1.0)
     fade = fade * fade * (3 - 2 * fade)
-    alpha = alpha * bank_fade(v) * fade
+    alpha = alpha * bank_fade(v, texture.water, texture.edge) * fade
     alpha = alpha * diamond(gx, gy)
     return to_image(rgb, alpha)
 
@@ -376,25 +404,39 @@ def to_image(rgb: np.ndarray, alpha: np.ndarray) -> Image.Image:
     return Image.fromarray(data, "RGBA")
 
 
+def painted_scenes() -> list[Path]:
+    """rhY's painted river scenes: the live folder when it has any, the shipped
+    copies otherwise."""
+    for directory in (LIVE_PAINTED, PAINTED):
+        scenes = sorted(directory.glob("*.png"))
+        if scenes:
+            return scenes
+    raise SystemExit(f"no painted river scenes in {LIVE_PAINTED} or {PAINTED}")
+
+
+def straightest(scenes: list[Path]) -> Path:
+    """The scene whose stroke is longest against its width: the one that reads
+    as a channel rather than as a bend of one."""
+    def aspect(path: Path) -> float:
+        alpha = np.asarray(Image.open(path).convert("RGBA"))[..., 3]
+        ys, xs = np.nonzero(alpha > 128)
+        ground = np.stack([xs + 0.5, (ys + 0.5) * 2.0], axis=1)
+        centre = ground.mean(axis=0)
+        _, _, vt = np.linalg.svd(ground - centre, full_matrices=False)
+        along = (ground - centre) @ vt[0]
+        across = (ground - centre) @ vt[1]
+        return float((along.max() - along.min()) / max(np.abs(across).max(), 1.0))
+
+    return max(scenes, key=aspect)
+
+
 def build(preview: Path | None) -> int:
-    source = Image.open(SOURCE_TILE).convert("RGBA")
-    texture = Texture(source)
+    scene = straightest(painted_scenes())
+    texture = Texture(Image.open(scene).convert("RGBA"))
     gx, gy = ground_grid()
     fields = build_fields(gx, gy)
-
-    # The reconstruction reads the source tile back through the mapping it was
-    # drawn with; check that it really does, so a re-run after the tiles have
-    # been regenerated cannot quietly draw from the wrong gauge.
-    check = np.asarray(river_tile(texture, fields, 0b0101, RECON_HALF_WIDTH, gx, gy,
-                                  with_bank_fade=False))
-    shipped = np.asarray(source)
-    on_art = (shipped[..., 3] > 0) | (check[..., 3] > 0)
-    drift = float(np.abs(check[..., 3] - shipped[..., 3])[on_art].mean())
-    if drift > GUARD_DRIFT:
-        raise SystemExit(
-            f"{SOURCE_TILE.name} does not match the reconstruction (mean alpha "
-            f"drift {drift:.1f} on its art); it has probably already been "
-            f"regenerated -- restore it from git history before re-running")
+    print(f"  river: drawing from {scene.name} (water {texture.water:.0f} px, "
+          f"banks to {texture.edge:.0f} px, stroke {texture.period:.0f} px)")
 
     images: dict[str, Image.Image] = {}
     for band, (_, half_width) in enumerate(BANDS):

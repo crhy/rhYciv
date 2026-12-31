@@ -69,6 +69,9 @@ echo "Checking that the river art joins across tile edges..."
 echo "Checking the river gauges deepen and the mouths carry the channel..."
 "$python_cmd" scripts/test_river_gauges_mouths.py
 
+echo "Checking the river tiles carry rhY's painted water (#146)..."
+"$python_cmd" scripts/test_painted_rivers.py
+
 echo "Restoring dependencies..."
 "$dotnet_cmd" restore rhYciv.sln
 
