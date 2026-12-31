@@ -5,6 +5,7 @@ using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.Events;
 using RhyCiv.Engine.IO;
 using RhyCiv.Engine.MapObjects;
+using RhyCiv.Engine.Units;
 using Model;
 using Model.Core;
 using Model.Controls;
@@ -518,7 +519,9 @@ public class GameScreen : BaseScreen
     
     public bool ActivateUnits(Tile tile)
     {
-        var unitsHere = tile.UnitsHere.Where(u => !u.Dead).ToList();
+        var unitsHere = tile.UnitsHere
+            .Where(u => !u.Dead && UnitVisibility.IsVisibleTo(u, _player.Civilization.Id))
+            .ToList();
         if (unitsHere.Count == 0)
         {
             Game.ActivePlayer.ActiveTile = tile;

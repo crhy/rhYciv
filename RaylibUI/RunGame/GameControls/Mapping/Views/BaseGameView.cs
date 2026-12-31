@@ -5,6 +5,7 @@ using RhyCiv.Engine;
 using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.Events;
 using RhyCiv.Engine.MapObjects;
+using RhyCiv.Engine.Units;
 using Model;
 using Model.ImageSets;
 using Model.Interface;
@@ -537,9 +538,9 @@ public abstract class BaseGameView : IGameView
                 );
             }
         }
-        else if ((tile.Map.MapRevealed || tile.Map.IsCurrentlyVisible(tile, civilizationId)) && tile.UnitsHere.Count > 0)
+        else if ((tile.Map.MapRevealed || tile.Map.IsCurrentlyVisible(tile, civilizationId)) && tile.UnitsHere.Any(u => UnitVisibility.IsVisibleTo(u, civilizationId)))
         {
-            var unit = tile.GetTopUnit();
+            var unit = tile.GetTopUnit(u => UnitVisibility.IsVisibleTo(u, civilizationId));
 
             if (tileDetails.ForegroundElement is UnitHidingImprovement unitImp)
             {

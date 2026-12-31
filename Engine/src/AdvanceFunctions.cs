@@ -6,6 +6,7 @@ using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.MapObjects;
 using RhyCiv.Engine.Production;
 using RhyCiv.Engine.Terrains;
+using RhyCiv.Engine.Units;
 using RhyCiv.Engine.Statistics;
 using Model.Constants;
 using Model.Core;
@@ -117,6 +118,10 @@ namespace RhyCiv.Engine.Advances
             if (GetAdvanceGroupAccess(civilization, game.Rules.Advances[advanceIndex]) == AdvanceGroupAccess.Prohibited) return;
 
             ApplyCivAdvance(game, advanceIndex, civilization, research, civilization.Id);
+
+            // Leonardo's Workshop upgrades the civilisation's obsolete units the
+            // moment the advance that replaces them is researched.
+            LeonardoFunctions.UpgradeObsoleteUnits(game, civilization, advanceIndex);
         }
 
         /// <summary>
