@@ -11,7 +11,7 @@ where the player's files go on each one.
 | macOS x64 | ships in every release | `release.yml`, rid `osx-x64` | `~/Library/Application Support/rhYciv` |
 | Linux x64 | ships in every release | `release.yml`, rid `linux-x64` | `$XDG_DATA_HOME/rhYciv`, else `~/.local/share/rhYciv` |
 | Linux Flatpak | ships in every release | `packaging/flatpak/` | the same, inside the sandbox home |
-| Android | planned, not shipped | `scripts/build_android.sh` on the `strata/xc116` branch (#116) | the app's own sandbox folder |
+| Android | planned, not shipped | `scripts/build_android.sh`, on the parked `#116` branch | the app's own sandbox folder |
 | iOS | planned, not shipped | needs a Mac (#116) | the app's Documents folder |
 
 `RHYCIV_DATA_DIR` overrides all of those rows: a build that carries its own extracted
@@ -40,8 +40,9 @@ data (a mobile APK, a portable install) points the variable at that directory an
 
 ## Remaining slices, in order
 
-1. Land the Android port (#116): the native activity boots to a rendered frame, not a
-   splash, then an arm64 device run.
+1. Land the Android port (#116, on the parked branch
+   `parked/xc116-rhyciv-android-and-ios-ports-222921`): the native activity boots to a
+   rendered frame, not a splash, then an arm64 device run.
 2. The mobile UI pass for a portrait phone.
 3. iOS: a `RhYciv.iOS` app project, the same asset unpack, and a Mac to build and test.
 4. Signing: the certificates for Windows and macOS are still unbought, so both platforms
