@@ -60,6 +60,7 @@ MIN_PAIRS = 40
 MIN_BEACH = 500
 MIN_SHALLOW_EDGE = 500
 MIN_SHALLOW_CORNER = 100
+MIN_INLET_WATER_PCT = 20  # % of tile width that must be open water for mask 15
 
 
 def canonical(mask: int) -> int:
@@ -187,10 +188,31 @@ def main() -> int:
                 f"pixels over its land, below {limit}"
             )
 
+    # d. Narrow inlets stay open: mask 15 (all four edges land, the tile of a
+    # one-tile-wide channel) must show a visible water channel, not a solid
+    # block of shallows.  Visible water = land mask 0 and shore alpha < 30.
+    inlet = shipped[15]
+    inlet_land = load("shoreland_015.png")[:, :, 0]
+    midline_alpha = inlet[inlet.shape[0] // 2, :, 3]
+    midline_land = inlet_land[inlet_land.shape[0] // 2, :]
+    visible = (midline_land == 0) & (midline_alpha < 30)
+    xs = np.where(visible)[0]
+    if len(xs) == 0:
+        failures.append("shore_015 has no visible water at the midline (inlet is dammed)")
+    else:
+        width_pct = (xs.max() - xs.min() + 1) / inlet.shape[1] * 100
+        if width_pct < MIN_INLET_WATER_PCT:
+            failures.append(
+                f"shore_015 visible water is only {width_pct:.1f}% of tile width, "
+                f"below {MIN_INLET_WATER_PCT}% (inlet too narrow)"
+            )
+        inlet_water_pct = width_pct
+
     print(f"join pairs per direction (NE, SE, SW, NW): {pairs_per_direction}")
     print(f"total join pairs: {total_pairs}, worst alpha diff: {worst_pair[0] if worst_pair else 'n/a'}")
     print(f"min beach-ish pixels: {mins['beach']}, "
           f"min shallow-ish pixels: edge masks {mins['edge']}, corner-only {mins['corner']}")
+    print(f"inlet (mask 15) visible water: {inlet_water_pct:.1f}% of tile width")
 
     if failures:
         for failure in failures:
