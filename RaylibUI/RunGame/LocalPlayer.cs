@@ -1559,6 +1559,11 @@ public class LocalPlayer : IPlayer
             // Offered even where it cannot be done, so the refusal can say why:
             // a capital cannot be bought, and that is worth learning once.
             choices.Add(($"Incite a revolt in {city.Name}", () => OfferToIncite(diplomat, city)));
+
+            if (city.Improvements.Count > 0)
+            {
+                choices.Add(($"Sabotage {city.Name}", () => OfferToSabotage(diplomat, city)));
+            }
         }
 
         if (unit != null)
@@ -1704,6 +1709,42 @@ public class LocalPlayer : IPlayer
         SessionLog.Record($"stole {taken.Name} from {city.Name}");
         _gameScreen.ForceRedraw();
         _gameScreen.ShowPopup("STOLENTECH", replaceStrings: [taken.Name, city.Name]);
+
+        if (!agent.AwaitingOrders)
+        {
+            _gameScreen.Game.ChooseNextUnit();
+        }
+    }
+
+    /// <summary>
+    /// Industrial Sabotage: blows one building out of somebody else's city. The
+    /// player chooses the target, as Civ II's sabotage dialog does, and the agent
+    /// is spent on the job -- a Diplomat does not come home, a Spy walks away.
+    /// </summary>
+    private void OfferToSabotage(Unit agent, City city)
+    {
+        var targets = city.Improvements.ToList();
+        if (targets.Count == 0)
+        {
+            _gameScreen.ShowPopup("SABOTAGENO", replaceStrings: [city.Name]);
+            return;
+        }
+
+        ShowDiplomatChoices(targets
+            .Select(target => (Label: target.Name, Take: new Action(() => Sabotage(agent, city, target))))
+            .ToList());
+    }
+
+    private void Sabotage(Unit agent, City city, Improvement improvement)
+    {
+        if (!DiplomatActions.Sabotage(_gameScreen.Game, agent, city, improvement))
+        {
+            return;
+        }
+
+        SessionLog.Record($"sabotaged {improvement.Name} in {city.Name}");
+        _gameScreen.ForceRedraw();
+        _gameScreen.ShowPopup("SABOTAGEONE", replaceStrings: [city.Name]);
 
         if (!agent.AwaitingOrders)
         {

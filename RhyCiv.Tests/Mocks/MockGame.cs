@@ -13,7 +13,7 @@ internal class MockGame : IGame
 {
     // Seeded so any engine code that reaches for randomness stays deterministic
     // across test runs instead of throwing.
-    public FastRandom Random { get; } = new(42);
+    public FastRandom Random { get; set; } = new(42);
     public Civilization GetPlayerCiv => AllCivilizations.First(c => c.PlayerType == PlayerType.Local);
 
     // Empty rather than throwing: granting an advance walks these looking for

@@ -157,18 +157,64 @@ namespace RhyCiv.Engine.UnitActions
         /// What a job costs the agent that did it: a Diplomat its life, a Spy a
         /// move. Spending a whole move point rather than the single step the walk in
         /// would have cost is what stops a Spy working through a line of cities in
-        /// one turn.
+        /// one turn. A Spy is not certain to walk away: Civ II lets one survive the
+        /// easier jobs by chance, and a Spy that survives is moved to the nearest
+        /// friendly city rather than left standing in the ruin.
         /// </summary>
         private static void SpendAgent(IGame game, Unit agent)
         {
-            if (IsSpy(agent))
+            if (IsSpy(agent) && game.Random.Next(100) < SpySurvivalChance)
             {
                 SpendMove(game, agent);
+                RelocateToNearestFriendlyCity(game, agent);
                 return;
             }
 
             agent.Dead = true;
             game.Players[agent.Owner.Id].UnitLost(agent, null);
+        }
+
+        /// <summary>
+        /// The chance a Spy walks away from a job. The docs give no number; half the
+        /// missions is the shape Civ II's mission table implies -- a Spy survives the
+        /// easier jobs and not the hard ones.
+        /// </summary>
+        private const int SpySurvivalChance = 50;
+
+        /// <summary>
+        /// Moves an agent that survived its job to the nearest city of its own
+        /// civilisation, as Civ II does: the work is done from inside the enemy city
+        /// and the Spy is gone to the next one on the list.
+        /// </summary>
+        private static void RelocateToNearestFriendlyCity(IGame game, Unit agent)
+        {
+            var from = agent.CurrentLocation;
+            if (from == null)
+            {
+                return;
+            }
+
+            var destination = agent.Owner.Cities
+                .Where(city => city.Location != null)
+                .MinBy(city => Utilities.DistanceTo(from, city.Location));
+
+            if (destination?.Location == null || destination.Location == from)
+            {
+                return;
+            }
+
+            var to = destination.Location;
+            from.UnitsHere.Remove(agent);
+            agent.PrevXy = [agent.X, agent.Y];
+            agent.X = to.X;
+            agent.Y = to.Y;
+            agent.CurrentLocation = to;
+            if (!to.UnitsHere.Contains(agent))
+            {
+                to.UnitsHere.Add(agent);
+            }
+
+            game.UpdateTiles([from, to]);
         }
 
         /// <summary>
@@ -218,6 +264,27 @@ namespace RhyCiv.Engine.UnitActions
         /// <summary>Whether a city can be bought out from under its owner.</summary>
         public static bool CanIncite(City city) =>
             !city.ImprovementExists(Effects.Capital);
+
+        /// <summary>
+        /// Industrial Sabotage: blows one building out of somebody else's city.
+        /// The building is destroyed, not sold -- nobody is paid for the rubble --
+        /// and the city's output is worked out again without it. The agent is spent
+        /// on the same terms as a report: a Diplomat does not come home, a Spy does.
+        /// </summary>
+        /// <returns>Whether the building was destroyed.</returns>
+        public static bool Sabotage(IGame game, Unit agent, City city, Improvement improvement)
+        {
+            if (!IsDiplomat(agent) || city.Owner == agent.Owner ||
+                !city.ImprovementExists(improvement.Type))
+            {
+                return false;
+            }
+
+            city.OrderedImprovements.Remove(improvement.Type);
+            city.CalculateOutput(city.Owner.Government, game);
+            SpendAgent(game, agent);
+            return true;
+        }
 
         public static int BribeCost(IGame game, Unit target)
         {
