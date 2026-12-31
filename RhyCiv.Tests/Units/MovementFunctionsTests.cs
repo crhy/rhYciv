@@ -404,6 +404,70 @@ public class MovementFunctionsTests
         Assert.Null(player.LastBlockedBy);
     }
 
+    [Fact]
+    public void Moveto_ZocBlock_EscapingIsRefusedByTheNearbyEnemyCoveringTheDestination()
+    {
+        // Arrange — the issue's own shape (#157): the unit stands beside one
+        // enemy, and the square it escapes to is covered by a second enemy
+        // standing nearby. The move away is refused, and the enemy that refuses
+        // it is the nearby one, not the one beside the unit.
+        var tileFrom = _map.TileC2(6, 2);
+        var tileTo = _map.TileC2(4, 2);
+        var unit = CreateTestUnit(UnitGas.Ground, _civ);
+        unit.CurrentLocation = tileFrom;
+        unit.X = tileFrom.X;
+        unit.Y = tileFrom.Y;
+
+        var besideEnemy = CreateTestUnit(UnitGas.Ground, _enemyCiv);
+        besideEnemy.CurrentLocation = _map.TileC2(8, 2);
+
+        var nearbyEnemy = CreateTestUnit(UnitGas.Ground, _enemyCiv);
+        nearbyEnemy.CurrentLocation = _map.TileC2(5, 1);
+
+        var player = (MockPlayer)_game.Players[0];
+        player.ActiveUnit = unit;
+
+        // The unit is in the beside enemy's zone; the destination is in the
+        // nearby enemy's zone and not the beside one's.
+        Assert.True(MovementFunctions.IsNextToEnemy(tileFrom, _civ, UnitGas.Ground));
+        Assert.True(MovementFunctions.IsNextToEnemy(tileTo, _civ, UnitGas.Ground));
+        Assert.DoesNotContain(besideEnemy, MovementFunctions.EnemiesNextTo(tileTo, _civ, UnitGas.Ground).ToList());
+
+        // Act
+        MovementFunctions.Moveto(_game, unit, tileTo.X, tileTo.Y);
+
+        // Assert
+        Assert.Equal(tileFrom, unit.CurrentLocation);
+        Assert.Equal(BlockedReason.Zoc, player.LastBlockedReason);
+        Assert.Same(nearbyEnemy, player.LastBlockedBy);
+    }
+
+    [Fact]
+    public void Moveto_ZocUnit_WalksAwayToASquareNoZoneCovers()
+    {
+        // Arrange — the same unit and the enemy beside it, with no second enemy
+        // covering the escape square: the move away simply happens.
+        var tileFrom = _map.TileC2(6, 2);
+        var tileTo = _map.TileC2(4, 2);
+        var unit = CreateTestUnit(UnitGas.Ground, _civ);
+        unit.CurrentLocation = tileFrom;
+        unit.X = tileFrom.X;
+        unit.Y = tileFrom.Y;
+
+        var besideEnemy = CreateTestUnit(UnitGas.Ground, _enemyCiv);
+        besideEnemy.CurrentLocation = _map.TileC2(8, 2);
+
+        var player = (MockPlayer)_game.Players[0];
+        player.ActiveUnit = unit;
+
+        // Act
+        MovementFunctions.Moveto(_game, unit, tileTo.X, tileTo.Y);
+
+        // Assert
+        Assert.Equal(tileTo, unit.CurrentLocation);
+        Assert.False(player.MoveBlockedCalled);
+    }
+
     private IEnumerable<Tile> CommonNeighbours(Tile tileFrom, Tile tileTo)
     {
         var to = tileTo.Neighbours().ToList();
@@ -621,6 +685,41 @@ public class MovementFunctionsTests
         Assert.Equal(2, path!.Tiles.Length);
         Assert.Equal(intermediate, path!.Tiles[0]);
         Assert.Equal(destination, path!.Tiles[1]);
+    }
+
+    [Fact]
+    public void GetPossibleMoves_UnitBesideAnEnemy_IncludesItsOwnCityInsideTheZone()
+    {
+        // Arrange — the unit stands at (6,2) with an enemy at (8,2), and its own
+        // empty city is at (7,1), inside the enemy's zone. Moveto and the path's
+        // first step both let a unit walk into its own city however close the
+        // enemy is; the move list the AI and the Lua see must offer the same
+        // escape (#157).
+        var unitTile = _map.TileC2(6, 2);
+        var enemyTile = _map.TileC2(8, 2);
+        var cityTile = _map.TileC2(7, 1);
+        PlaceCity(cityTile, _civ);
+        var enemy = CreateTestUnit(UnitGas.Ground, _enemyCiv);
+        enemy.CurrentLocation = enemyTile;
+        var unit = CreateTestUnit(UnitGas.Ground, _civ);
+        unit.CurrentLocation = unitTile;
+        unit.X = unitTile.X;
+        unit.Y = unitTile.Y;
+        var player = (MockPlayer)_game.Players[0];
+
+        Assert.True(MovementFunctions.IsNextToEnemy(unitTile, _civ, UnitGas.Ground));
+        Assert.True(MovementFunctions.IsNextToEnemy(cityTile, _civ, UnitGas.Ground));
+
+        // Act
+        var possibleMoves = MovementFunctions.GetPossibleMoves(unitTile, unit).ToList();
+
+        // Assert
+        Assert.Contains(cityTile, possibleMoves);
+
+        MovementFunctions.Moveto(_game, unit, cityTile.X, cityTile.Y);
+
+        Assert.Equal(cityTile, unit.CurrentLocation);
+        Assert.False(player.MoveBlockedCalled);
     }
 
     #endregion

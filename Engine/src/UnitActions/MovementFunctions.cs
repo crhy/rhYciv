@@ -1427,8 +1427,12 @@ namespace RhyCiv.Engine.UnitActions
             {
                 return neighbours;
             }
+            // Moveto and the path's first step also let a unit walk onto a tile
+            // it owns - its own city, however close the enemy's zone is (#157);
+            // the move list offered to the AI and the Lua must agree.
             return neighbours
-                .Where(n => n.UnitsHere.Count > 0 || !IsNextToEnemy(n, unit.Owner, unit.Domain));
+                .Where(n => n.UnitsHere.Count > 0 || IsFriendlyTile(n, unit.Owner) ||
+                            !IsNextToEnemy(n, unit.Owner, unit.Domain));
         }
 
         public static IList<int> GetIslandsFor(Unit unit)

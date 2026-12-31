@@ -40,6 +40,8 @@ public class MapControl : BaseControl
     private readonly List<CityData> _cityDetails = new();
     private PathPreviewKey? _pathPreviewKey;
     private Path? _pathPreview;
+    private Tile? _zocCulpritTile;
+    private DateTime _zocCulpritUntil;
 
     private readonly Queue<IGameView> _animationQueue = new();
     private IGameView _currentView;
@@ -105,6 +107,13 @@ public class MapControl : BaseControl
     /// </summary>
     private const int MaxQueuedAnimations = 12;
 
+    /// <summary>
+    /// How long the ring around the enemy whose zone of control refused a move
+    /// stays up (#157): long enough to outlast reading the dialog that names the
+    /// same enemy.
+    /// </summary>
+    private const int ZocCulpritRingSeconds = 8;
+
     private void UnitEventTriggered(object sender, UnitEventArgs e)
     {
         switch (e.EventType)
@@ -136,6 +145,20 @@ public class MapControl : BaseControl
                     }
 
                     _animationQueue.Enqueue(new AttackAnimation(_gameScreen, combatEventArgs, _animationQueue.LastOrDefault(_currentView), _viewHeight, _viewWidth, ForceRedraw));
+                }
+                break;
+            }
+            case UnitEventType.MovementBlocked:
+            {
+                if (e is MovementBlockedEventArgs blocked && blocked.Reason == BlockedReason.Zoc &&
+                    blocked.CausedBy is { CurrentLocation: { } culpritTile })
+                {
+                    // The zone of control has no art of its own, so the enemy that
+                    // owns it is ringed on the map for a few seconds (#157): the
+                    // dialog names the same enemy, the ring shows where it stands.
+                    _zocCulpritTile = culpritTile;
+                    _zocCulpritUntil = DateTime.Now.AddSeconds(ZocCulpritRingSeconds);
+                    _gameScreen.ForceRedraw();
                 }
                 break;
             }
@@ -468,6 +491,8 @@ public class MapControl : BaseControl
             }
         }
 
+        DrawZocCulpritRing(paddedLoc, zoom);
+
         foreach (var cityData in _cityDetails)
         {
             var name = cityData.Name;
@@ -525,6 +550,41 @@ public class MapControl : BaseControl
         base.Draw(pulse);
         DrawQuickInfo();
     }
+
+    /// <summary>
+    /// Rings the square the enemy whose zone of control refused the move stands
+    /// on (#157). The zone itself is invisible; the ring gives it a visible owner
+    /// for a few seconds while the dialog naming the same enemy is read. The ring
+    /// follows the tile, so zooming and panning keep it on the culprit.
+    /// </summary>
+    private void DrawZocCulpritRing(Vector2 paddedLoc, int zoom)
+    {
+        if (_zocCulpritTile is not { } tile || DateTime.Now >= _zocCulpritUntil)
+        {
+            return;
+        }
+
+        var map = _gameScreen.CurrentMap;
+        if (!map.MapRevealed && !tile.IsVisible(_gameScreen.VisibleCivId))
+        {
+            return;
+        }
+
+        var dim = _gameScreen.TileCache.GetDimensions(map, zoom);
+        var pos = ZocRingPosition(tile, _currentView.Xshift, _currentView.Offsets, dim, map.XDim);
+        Graphics.DrawRectangleLines((int)(pos.X + paddedLoc.X), (int)(pos.Y + paddedLoc.Y),
+            dim.TileWidth, dim.TileHeight, new Color(255, 255, 0, 255));
+    }
+
+    /// <summary>
+    /// Where a tile sits in the view's own pixels: its column times the tile
+    /// width, plus half a tile on the odd rows, less the view's offset - the same
+    /// arithmetic the map view uses for its elements. Extracted so the ring's
+    /// placement can be pinned without a GL context.
+    /// </summary>
+    internal static Vector2 ZocRingPosition(Tile tile, int xshift, Vector2 offsets, MapDimensions dim, int mapXDim) =>
+        new Vector2(Utils.WrapNumber(tile.XIndex - xshift / 2, mapXDim) * dim.TileWidth + tile.Odd * dim.HalfWidth,
+            tile.Y * dim.HalfHeight) - offsets;
 
     /// <summary>
     /// Whether the map still has movement or a battle to play out. A message that

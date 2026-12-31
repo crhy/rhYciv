@@ -21,6 +21,13 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ### Fixed
 
+- A move refused by an enemy's zone of control now shows the enemy on the map:
+  the square it stands on is ringed for a few seconds while the dialog names it
+  (#157). The zone itself has no art, so a unit hemmed in by a second enemy
+  standing nearby saw only a refusal; the ring gives the invisible rule a visible
+  owner. The move list offered to AI and scripts now includes the unit's own city
+  inside the enemy's zone, the way Moveto and the path's first step already
+  allowed.
 - Game > Quit works again: the "Leave the Game" dialog offers "Quit to the main
   menu" and "Quit to the desktop" with the desktop preselected, so Ok leaves the
   game, and the empty picture box beside the text is gone. The choices had never
