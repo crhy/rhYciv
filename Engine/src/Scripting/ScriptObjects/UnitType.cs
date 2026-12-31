@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using RhyCiv.Engine.Advances;
 using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.MapObjects;
@@ -137,12 +138,49 @@ public class UnitType(UnitDefinition unitDefinition, Game game)
 
     /// <summary>
     /// Returns the flags of the unit type (bitmask).
-    ///     TODO: Update effects based on flags set
+    /// <para>
+    /// Setting them carries the state derived from the flags with them: which unit
+    /// types Fundamentalism leaves free of support, and the fanatics and free support
+    /// effects scripts read off the type. The ruleset works those out once, when it is
+    /// parsed, so a type edited here would otherwise keep the behaviour it was parsed
+    /// with.
+    /// </para>
     /// </summary>
     public int flags
     {
         get => Utils.ToBitmask(unitDefinition.Flags);
-        set => unitDefinition.Flags = Utils.FromBitmask(value);
+        set
+        {
+            unitDefinition.Flags = Utils.FromBitmask(value);
+            UpdateFlagDerivedState();
+        }
+    }
+
+    /// <summary>
+    /// Refreshes what the ruleset derives from a unit type's flags.
+    /// </summary>
+    private void UpdateFlagDerivedState()
+    {
+        var fundamentalists = game.Rules.UnitTypes
+            .Where(type => type.Flags.Length > 11 && type.Flags[11])
+            .Select(type => type.Type)
+            .ToArray();
+
+        if (game.Rules.Governments is { Length: > 4 })
+        {
+            game.Rules.Governments[4].UnitTypesAlwaysFree = fundamentalists;
+        }
+
+        if (unitDefinition.Flags.Length > 11 && unitDefinition.Flags[11])
+        {
+            unitDefinition.Effects[UnitEffect.Fanatics] = 1;
+            unitDefinition.Effects[UnitEffect.FreeSupport] = 4;
+        }
+        else
+        {
+            unitDefinition.Effects.Remove(UnitEffect.Fanatics);
+            unitDefinition.Effects.Remove(UnitEffect.FreeSupport);
+        }
     }
     
     /// <summary>

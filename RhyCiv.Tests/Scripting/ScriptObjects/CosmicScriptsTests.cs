@@ -1,6 +1,7 @@
 using RhyCiv.Engine;
 using RhyCiv.Engine.Enums;
 using Model.Core.Cities;
+using Model.Core.Mapping;
 using Neo.IronLua;
 
 namespace RhyCiv.Tests.Scripting.ScriptObjects;
@@ -113,6 +114,92 @@ public class CosmicScriptsTests
         Assert.Equal(42, game.Rules.Cosmic.AqueductImprovementType);
         Assert.Equal(43, game.Rules.Cosmic.SewerImprovementType);
     }
+
+    /// <summary>
+    /// The common movement multiplier is the yardstick every terrain and unit
+    /// allowance is measured against, so raising it has to carry the rest with it:
+    /// a road that cost a third of a movement point still costs a third, a railway
+    /// stays free, and every unit type's allowance scales.
+    /// </summary>
+    [Fact]
+    public void RaisingTheRoadMultiplier_KeepsEachTerrainItsShareOfAPoint()
+    {
+        var (game, _, _) = ApiTestHarness.CreateGameAndAi();
+        var cosmic = new CosmicScripts(game);
+
+        Assert.Equal(3, game.Rules.Cosmic.MovementMultiplier);
+
+        cosmic.roadMultiplier = 6;
+
+        Assert.Equal(6, game.Rules.Cosmic.MovementMultiplier);
+        Assert.Equal(2, game.Rules.Cosmic.RoadMovement);
+        Assert.Equal(0, game.Rules.Cosmic.RailroadMovement);
+    }
+
+    [Fact]
+    public void RaisingTheRoadMultiplier_ScalesEveryUnitsAllowance()
+    {
+        var (game, _, _) = ApiTestHarness.CreateGameAndAi();
+        var before = game.Rules.UnitTypes.Select(type => type.Move).ToArray();
+
+        new CosmicScripts(game).roadMultiplier = 6;
+
+        Assert.Equal(before.Select(move => move * 2).ToArray(),
+            game.Rules.UnitTypes.Select(type => type.Move).ToArray());
+    }
+
+    [Fact]
+    public void RaisingTheRoadMultiplier_MovesTheCostBuiltIntoRoads()
+    {
+        var (game, _, _) = ApiTestHarness.CreateGameAndAi();
+        var road = game.TerrainImprovements[ImprovementTypes.Road];
+        var tile = game.Maps[0].Tile[0, 0];
+        tile.EffectsList.Add(new ActiveEffect(
+            new TerrainImprovementAction
+            {
+                Target = ImprovementConstants.Movement,
+                Action = ImprovementActions.Set,
+                Value = 1
+            },
+            source: ImprovementTypes.Road));
+
+        new CosmicScripts(game).roadMultiplier = 6;
+
+        Assert.Equal(2, RoadMovement(road));
+        Assert.Equal(2, tile.EffectsList.Single(effect => effect.Source == ImprovementTypes.Road).Value);
+    }
+
+    [Fact]
+    public void TheRoadMultiplier_RejectsAValueThatWouldLeaveUnitsWithoutMovement()
+    {
+        var (game, _, _) = ApiTestHarness.CreateGameAndAi();
+        var cosmic = new CosmicScripts(game);
+        var moves = game.Rules.UnitTypes.Select(type => type.Move).ToArray();
+
+        cosmic.roadMultiplier = 0;
+        cosmic.roadMultiplier = -2;
+
+        Assert.Equal(3, game.Rules.Cosmic.MovementMultiplier);
+        Assert.Equal(moves, game.Rules.UnitTypes.Select(type => type.Move).ToArray());
+    }
+
+    [Fact]
+    public void ScenarioLuaCanSetTheRoadMultiplier()
+    {
+        var (game, _, _) = ApiTestHarness.CreateGameAndAi();
+
+        using var l = new Lua();
+        var env = l.CreateEnvironment();
+        env["cosmic"] = new CosmicScripts(game);
+
+        var result = env.DoChunk("cosmic.roadMultiplier = 6; return cosmic.roadMultiplier", "test.lua");
+
+        Assert.Equal(6, (int)result[0]);
+        Assert.Equal(6, game.Rules.Cosmic.MovementMultiplier);
+    }
+
+    private static int RoadMovement(TerrainImprovement improvement) =>
+        improvement.Levels[0].Effects.Single(effect => effect.Target == ImprovementConstants.Movement).Value;
 
     private static Improvement Improvement(int type) =>
         new() { Type = type, Name = type.ToString() };

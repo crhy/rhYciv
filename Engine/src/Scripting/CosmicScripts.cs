@@ -1,7 +1,7 @@
-using System.Collections.Generic;
 using System.Linq;
 using RhyCiv.Engine;
 using RhyCiv.Engine.Terrains;
+using Model.Core.Mapping;
 
 // ReSharper disable InconsistentNaming
 // ReSharper disable UnusedMember.Global
@@ -77,45 +77,56 @@ public class CosmicScripts(Game game)
         get => game.Rules.Cosmic.MovementMultiplier;
         set
         {
-            if(value <= 0 || value == game.Rules.Cosmic.MovementMultiplier) return;
-            throw new System.NotImplementedException();
-            // TODO: finish this code 
-            // var movements = new List<int> { game.Rules.Cosmic.RiverMovement, game.Rules.Cosmic.AlpineMovement, game.Rules.Cosmic.RoadMovement, game.Rules.Cosmic.RailroadMovement };
-            //
-            // TerrainImprovement? roads = null;
-            // var otherActions = new List<TerrainImprovementAction>();
-            // foreach (var improvement in game.Rules.TerrainImprovements)
-            // {
-            //     if (improvement.Id == ImprovementTypes.Road)
-            //     {
-            //         roads = improvement;
-            //         break;
-            //     }
-            //     otherActions.AddRange(improvement.Levels[0].Effects.Where(e => e is { Target: ImprovementConstants.Movement, Value: > 0 }));
-            // }
-            //
-            // if (roads == null)
-            // {
-            //     movements.RemoveRange(2, 2);
-            // }
-            // else
-            // {
-            //     var road = roads.Levels[0];
-            //     var roadEffect = road.Effects.FirstOrDefault(e => e is { Target: ImprovementConstants.Movement});
-            //     if (roadEffect != null)
-            //     {
-            //     }
-            //     
-            //     
-            // }
-            //
-            // game.Rules.Cosmic.MovementMultiplier = value;
-            // foreach (var VARIABLE in game.Rules.UnitTypes)  
-            // {
-            //     
-            // }
+            if (value <= 0 || value == game.Rules.Cosmic.MovementMultiplier) return;
+
+            var previous = game.Rules.Cosmic.MovementMultiplier;
+            var cosmic = game.Rules.Cosmic;
+            cosmic.MovementMultiplier = value;
+
+            // Every terrain keeps the share of a movement point it had, so a road
+            // that cost a third of a point still costs a third once a point is twice
+            // as many fragments. A railway, free at any multiplier, stays free.
+            cosmic.RoadMovement = Rescale(cosmic.RoadMovement, previous, value);
+            cosmic.RiverMovement = Rescale(cosmic.RiverMovement, previous, value);
+            cosmic.AlpineMovement = Rescale(cosmic.AlpineMovement, previous, value);
+            cosmic.RailroadMovement = Rescale(cosmic.RailroadMovement, previous, value);
+
+            // Unit allowances are stored as fragments of the common multiplier.
+            foreach (var unitType in game.Rules.UnitTypes)
+            {
+                unitType.Move = Rescale(unitType.Move, previous, value);
+            }
+
+            // The cost baked into the road improvement when the game was loaded, and
+            // the copy already taken by the tiles carrying a road.
+            foreach (var improvement in game.TerrainImprovements.Values)
+            {
+                foreach (var effect in improvement.Levels
+                             .SelectMany(level => level.Effects ?? Enumerable.Empty<TerrainImprovementAction>()))
+                {
+                    if (effect.Target == ImprovementConstants.Movement)
+                    {
+                        effect.Value = Rescale(effect.Value, previous, value);
+                    }
+                }
+            }
+
+            foreach (var map in game.Maps)
+            {
+                foreach (var tile in map.Tile)
+                {
+                    foreach (var effect in tile.EffectsList.Where(e =>
+                                 e.Source == ImprovementTypes.Road && e.Target == ImprovementConstants.Movement))
+                    {
+                        effect.Value = Rescale(effect.Value, previous, value);
+                    }
+                }
+            }
         }
     }
+
+    /// <summary>The value carried over to the new common movement multiplier.</summary>
+    private static int Rescale(int value, int from, int to) => value * to / from;
 
     /// <summary>
     /// The percentage of science lost under Fundamentalism.

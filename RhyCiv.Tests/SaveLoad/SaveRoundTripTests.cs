@@ -8,6 +8,8 @@ using Model.Core;
 using Model.Core.GameRules;
 using RhyCiv.Engine.IO;
 using RhyCiv.Engine.SaveLoad.SavFile;
+using RhyCiv.Engine.Scripting.ScriptObjects;
+using Neo.IronLua;
 
 namespace RhyCiv.Tests.SaveLoad;
 
@@ -80,6 +82,42 @@ public class SaveRoundTripTests : IDisposable
 
         Assert.Equal("1", reloadedUnit.ExtendedData["horde"]);
         Assert.Equal("scout the coast", reloadedUnit.ExtendedData["errand"]);
+    }
+
+    /// <summary>
+    /// State a scenario script puts on a unit through the scripting API rather than
+    /// through the engine directly. The API writes the same fields the save carries,
+    /// so what a script sets has to come back the way it went in.
+    /// </summary>
+    [Fact]
+    public void UnitStateSetThroughTheScriptApi_SurvivesTheRoundTrip()
+    {
+        var (game, ruleset, _) = CleanRoomGameFactory.CreateGame();
+        game.ConnectPlayer(new MockPlayer(game.GetPlayerCiv));
+
+        var unit = game.GetPlayerCiv.Units.First(u => !u.Dead);
+        using var l = new Lua();
+        var environment = l.CreateEnvironment();
+        environment["unit"] = new UnitApi(unit, game);
+
+        environment.DoChunk(
+            "unit.moveSpent = 2; unit.order = 3; unit.veteran = true; unit:SetNum('trials', 7)",
+            "test.lua");
+
+        Assert.Equal(2, unit.MovePointsLost);
+        Assert.Equal(3, unit.Order);
+        Assert.True(unit.Veteran);
+        Assert.Equal("7", unit.ExtendedData["trials"]);
+
+        var reloaded = SaveAndLoad(game, ruleset);
+        var reloadedUnit = reloaded.AllCivilizations
+            .First(civ => civ.Id == game.GetPlayerCiv.Id)
+            .Units.First(u => !u.Dead && u.ExtendedData.Count > 0);
+
+        Assert.Equal(2, reloadedUnit.MovePointsLost);
+        Assert.Equal(3, reloadedUnit.Order);
+        Assert.True(reloadedUnit.Veteran);
+        Assert.Equal("7", reloadedUnit.ExtendedData["trials"]);
     }
 
     [Fact]
