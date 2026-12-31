@@ -63,7 +63,26 @@ namespace RhyCiv.Engine
             _activeCiv; // ActiveCiv can be AI. PlayerCiv is human. They are equal except during enemy turns.
 
         public Civilization GetActiveCiv => _activeCiv;
-        
+
+        private bool _awaitingRemoteTurn;
+
+        /// <summary>
+        /// True once the rotation has reached a civilisation played on another
+        /// machine, and until the networked game hands the world back.
+        /// </summary>
+        public bool AwaitingRemoteTurn => _awaitingRemoteTurn;
+
+        /// <summary>
+        /// Carry the civilisation rotation on from a civilisation that has just
+        /// been played, so the ones after it take this turn once and the ones
+        /// before it are not run a second time.
+        /// </summary>
+        public void ResumeRotationFrom(int civilizationId)
+        {
+            _activeCivId = civilizationId;
+            _awaitingRemoteTurn = false;
+        }
+
         private readonly Map[] _maps;
 
         public IList<Map> Maps => _maps;

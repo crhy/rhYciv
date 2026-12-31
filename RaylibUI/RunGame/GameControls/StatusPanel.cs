@@ -155,6 +155,7 @@ public class StatusPanel : BaseControl
         if (_game.ProcessEndOfTurn())
         {
             _game.ChoseNextCiv();
+            MultiplayerTurns.AfterEndTurn(_gameScreen);
         }
     }
 

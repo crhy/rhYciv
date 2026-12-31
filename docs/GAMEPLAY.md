@@ -69,7 +69,9 @@ supports zoom levels -7 through 16; level 0 is 1:1.
 
 ## Current beta boundaries
 
-Native multiplayer is not implemented. Some Civilopedia prose and category art
-remain concise or procedural, and several animation/background assets are
+Multiplayer is turn-based and networked: one machine hosts a world and another
+joins it, and the whole game crosses at each turn boundary. Voice chat and
+real-time translation subtitles are not implemented. Some Civilopedia prose and
+category art remain concise or procedural, and several animation/background assets are
 functional placeholders. These gaps do not require external game data and are
 tracked in `STANDALONE-ASSET-AUDIT.md`.

@@ -1,4 +1,5 @@
 using RhyCiv.UI.Classic.Dialogs.FileDialogs;
+using RhyCiv.UI.Classic.Dialogs.Multiplayer;
 using RhyCiv.UI.Classic.Dialogs.NewGame;
 using RhyCiv.UI.Classic.Rules;
 using RhyCiv.Engine;
@@ -48,6 +49,9 @@ public class MainMenu : BaseDialogHandler
             case 5:
                 Initialization.ClearInitializationConfig();
                 return civ2Interface.MainApp.SetActiveRuleSet(0).StartInstantGame();
+            case 6:
+                Initialization.ClearInitializationConfig();
+                return civDialogHandlers[MultiplayerMenu.Title].Show(civ2Interface);
         }
         return new MenuAction(Dialog);
     }

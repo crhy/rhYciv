@@ -139,6 +139,16 @@ namespace RhyCiv.Engine
                     continue;
                 }
 
+                if (_activeCiv.PlayerType == PlayerType.Remote)
+                {
+                    // A civilisation played on another machine. Its turn is not this
+                    // machine's to play: the networked game sends the world over and
+                    // waits for the answer, and the rotation is then resumed after
+                    // the civilisation that has just been played.
+                    _awaitingRemoteTurn = true;
+                    return;
+                }
+
                 StartPlayerTurn(activePlayer);
                 return;
             }

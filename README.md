@@ -23,7 +23,9 @@ publisher of the Civilization series.
 
 - Explore a procedurally generated world, found cities, improve terrain, trade,
   research technologies, build wonders, and wage war.
-- Diplomacy and multiplayer are not implemented yet.
+- Diplomacy is implemented. Multiplayer is turn-based over a network: one machine
+  hosts a world, another joins it, and the whole game crosses at each turn
+  boundary. Voice chat and real-time Whisper subtitles are not implemented yet.
 - New games default to conquest-only victory and permanent elimination.
 - Spaceship victory, the throne room, animated advisors/high council, and wonder
   movies are outside the streamlined product scope.

@@ -1,10 +1,13 @@
 using RaylibUtils;
 using RhyCiv.UI.Classic.Dialogs;
 using RhyCiv.UI.Classic.Dialogs.NewGame;
+using RhyCiv.UI.Classic.Dialogs.Multiplayer;
 using RhyCiv.UI.Classic.Menu;
 using RhyCiv.UI.Classic.Rules;
 using RhyCiv.Engine;
+using RhyCiv.Engine.Diagnostics;
 using RhyCiv.Engine.NewGame;
+using RhyCiv.Engine.Net;
 using RhyCiv.Engine.Enums;
 using RhyCiv.Engine.IO;
 using Model;
@@ -469,6 +472,78 @@ public abstract class ClassicInterface(IMain main) : IUserInterface
         Initialization.GameInstance = game;
 
         return new StartGame(game, Initialization.ViewData);
+    }
+
+    /// <summary>
+    /// Host a game: the instant world, with one civilisation held open for a rival
+    /// and a listener waiting for them.
+    /// <para>
+    /// The rival's civilisation stops being this machine's to play, so when the
+    /// rotation reaches it the world is sent over and the answer waited for. The
+    /// computer civilisations are still played here, on this machine only: the
+    /// random number generator is not part of the save, so a second machine
+    /// replaying them would diverge from the one that started them.
+    /// </para>
+    /// </summary>
+    public IInterfaceAction StartMultiplayerHostGame(int port = MultiplayerSession.DefaultPort)
+    {
+        var started = (StartGame)StartInstantGame();
+        var game = started.Game;
+        var mine = game.GetPlayerCiv;
+        var rival = game.AllCivilizations.FirstOrDefault(civ =>
+            civ.Id != mine?.Id && civ.PlayerType != PlayerType.Barbarians && civ.Alive);
+
+        if (rival is null)
+        {
+            MultiplayerProblem.Reason = "This world has no second civilisation to hand over.";
+            return DialogHandlers[MultiplayerProblem.Title].Show(this);
+        }
+
+        MultiplayerSession session;
+        try
+        {
+            // Listening starts at once and the rival's connection is taken over
+            // at the first turn boundary, so the host is not held waiting for them.
+            session = MultiplayerSession.Listen(port);
+        }
+        catch (Exception e)
+        {
+            MultiplayerProblem.Reason = e.Message;
+            return DialogHandlers[MultiplayerProblem.Title].Show(this);
+        }
+
+        rival.PlayerType = PlayerType.Remote;
+        MultiplayerGame.Session = session;
+        MultiplayerGame.RivalCivId = rival.Id;
+
+        SessionLog.Record($"hosting a multiplayer game on port {port} for the {rival.TribeName}");
+        return started;
+    }
+
+    /// <summary>
+    /// Join a game being hosted at an address, and take the world that arrives.
+    /// </summary>
+    public IInterfaceAction JoinMultiplayerGame(string address, int port)
+    {
+        try
+        {
+            var session = MultiplayerSession.Join(address, port);
+            var ruleset = MainApp.ActiveRuleSet;
+            var rules = RulesParser.ParseRules(ruleset);
+            var incoming = session.ReceiveState(ruleset, rules);
+
+            MultiplayerGame.Session = session;
+            MultiplayerGame.RivalCivId = incoming.SenderCivId;
+
+            SessionLog.Record($"joined a multiplayer game at {address}:{port} as the " +
+                              $"{incoming.Game.GetPlayerCiv?.TribeName ?? "unknown"}");
+            return new StartGame(incoming.Game, incoming.ViewData);
+        }
+        catch (Exception e)
+        {
+            MultiplayerProblem.Reason = e.Message;
+            return DialogHandlers[MultiplayerProblem.Title].Show(this);
+        }
     }
 
     public IImageSource? GetImprovementImage(Improvement improvement, int firstWonderIndex)

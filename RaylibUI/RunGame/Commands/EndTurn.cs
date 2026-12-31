@@ -26,6 +26,7 @@ public class EndTurn(GameScreen gameScreen) : IGameCommand
         if (gameScreen.Game.ProcessEndOfTurn())
         {
             gameScreen.Game.ChoseNextCiv();
+            MultiplayerTurns.AfterEndTurn(gameScreen);
         }
     }
 

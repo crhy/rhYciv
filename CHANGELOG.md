@@ -7,6 +7,16 @@ carry a shorter, user-facing summary of each release; this file is the full reco
 
 ## [Unreleased]
 
+### Multiplayer
+
+- Two machines can play one game. The main menu offers "Multiplayer": host a world
+  for a rival, or join one at an address and port. The whole game crosses at each
+  turn boundary in the save format the game already uses, so the rival is seated on
+  the civilisation the host handed them and the rotation carries on from there; the
+  computer civilisations are played on the host alone, because the random number
+  generator is not part of the save (#71). Voice chat and real-time Whisper
+  subtitles are the next slices.
+
 ### Diplomacy
 
 - The Foreign Ministry offers to share world maps, as Civ II's "Have a proposal

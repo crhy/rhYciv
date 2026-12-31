@@ -11,7 +11,7 @@ internal static class BuiltInDialogs
 {
     public static void AddFallbacks(Dictionary<string, PopupBox> dialogs)
     {
-        Add(dialogs, "MAINMENU", "rhYciv", ["New game", "Load map", "Custom world", "Load scenario", "Load game", "Quick start"], ["OK", "Exit"]);
+        Add(dialogs, "MAINMENU", "rhYciv", ["New game", "Load map", "Custom world", "Load scenario", "Load game", "Quick start", "Multiplayer"], ["OK", "Exit"]);
         Add(dialogs, "SIZEOFMAP", "World size", ["Small", "Medium", "Large"], ["Custom", "OK", "Cancel"]);
         Add(dialogs, "CUSTOMSIZE", "Custom world size", ["Width", "Height"], ["OK", "Cancel"]);
         Add(dialogs, "DIFFICULTY", "Difficulty", ["Chieftain", "Warlord", "Prince", "King", "Emperor", "Deity"], ["OK", "Cancel"]);
@@ -30,6 +30,14 @@ internal static class BuiltInDialogs
         Add(dialogs, "CUSTOMCITY", "City style", [], ["OK", "Cancel"]);
         Add(dialogs, "OPPONENT", "Choose a rival", ["Random civilization"], ["OK", "Cancel"]);
         Add(dialogs, "INIT", "The first turn", [], ["Begin"]);
+
+        // Multiplayer. The wording lives here because the original game had no
+        // networked play to ask about, so there is nothing in GAME.TXT to read.
+        Add(dialogs, "MULTIPLAYER", "Multiplayer",
+            ["Host a game for a rival", "Join a game"], ["OK", "Cancel"]);
+        Add(dialogs, "MULTIPLAYERJOIN", "Join a game", [], ["OK", "Cancel"]);
+        AddMessage(dialogs, "MULTIPLAYERPROBLEM", "Multiplayer",
+            ["The game could not be started.", "", "%STRING0"]);
 
         AddRandom(dialogs, "CUSTOMLAND", "Land coverage", ["Sparse", "Balanced", "Abundant"]);
         AddRandom(dialogs, "CUSTOMFORM", "Land form", ["Archipelagos", "Continents", "Pangaea"]);
