@@ -266,6 +266,21 @@ namespace RaylibUI
                 }
             }
 
+            // RHYCIV_TEST_CIVILOPEDIA=<terrain index> opens that terrain's
+            // civilopedia info page and leaves it open, so the page's icon and
+            // prose (#106) can be captured headlessly the way a dialog or the
+            // city window can.
+            var pediaTerrain = Environment.GetEnvironmentVariable("RHYCIV_TEST_CIVILOPEDIA");
+            if (!string.IsNullOrWhiteSpace(pediaTerrain) && _activeScreen is RunGame.GameScreen pediaScreen)
+            {
+                var terrainId = int.TryParse(pediaTerrain, out var id) ? id : 0;
+                var pedia = new RunGame.GameControls.Civilopedia.CivilopediaWindow(pediaScreen,
+                    new Model.Controls.Civilopedia.CivilopediaEntry(Model.Controls.CivilopediaInfoType.Terrains,
+                        Model.Controls.CivilopediaWindowType.Info, terrainId));
+                pediaScreen.ShowDialog(pedia, stack: true);
+                Console.WriteLine($"pedia: terrain page {terrainId} open");
+            }
+
             // The texture churn runs after everything else the autostart has to
             // set up, so its cycles see the game the harness actually plays.
             StartTextureChurn();
