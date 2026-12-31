@@ -48,6 +48,11 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   base, shore mask and river tile at three scales through the real loader and
   asserts no transparent or semi-transparent pixel survives inside the diamond
   (rhY's 0.2.4 rc1 feedback, 2026-12-09).
+- The About dialog shows the community links once: rhYciv.org, rhYciv.com and the
+  Discord and Telegram invites under the build version (#107). The dialog text also
+  listed the four links as its own paragraphs, so every link appeared twice in the
+  same popup; the duplicate paragraphs are gone and a regression test pins the links
+  in the About filler and the absence of duplicates in the dialog text.
 
 ### Happiness
 
