@@ -8,6 +8,7 @@ public static class CommandIds
     public const string AdvancedSettings = "ADVANCED_SETTINGS";
     public const string SaveGame = "SAVE_GAME";
     public const string LoadGame = "LOAD_GAME";
+    public const string JoinGame = "JOIN_GAME";
     public const string QuitGame = "GAME_QUIT";
 
     public const string ChangeTaxRate = "CHANGE_TAX_RATE";

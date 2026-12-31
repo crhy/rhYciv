@@ -26,6 +26,12 @@ namespace RaylibUI
         private IScreen _activeScreen = null!;
         private bool _shouldClose;
 
+        /// <summary>
+        /// The screen being played, so a command that swaps the game underneath a
+        /// running screen can reach the new one and wire itself to it.
+        /// </summary>
+        public IScreen ActiveScreen => _activeScreen;
+
 
         private Sound Soundman = null!;
         private IUserInterface _activeInterface = null!;

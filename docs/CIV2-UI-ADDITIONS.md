@@ -28,8 +28,8 @@ by `ASSET-PROVENANCE.md`, not by this compatibility matrix.
 | 11 | Supported-unit scrollbar and total | Implemented. |
 | 12 | 64-bit edit-box patch | Not applicable: rhYciv is a native 64-bit .NET application with native text controls. |
 | 13 | No-CD patch | Not applicable: rhYciv has no CD check. |
-| 14 | Multiplayer compatibility patch | Not applicable as a Windows patch; native rhYciv multiplayer is not implemented yet. |
-| 15 | Simultaneous multiplayer moves | Pending native multiplayer. |
+| 14 | Multiplayer compatibility patch | Native replacement: a TCP host/join session (`Engine/src/Multiplayer`) carries each player's civilisation, orders and city production over the wire; the Windows DirectPlay patch is not applicable. |
+| 15 | Simultaneous multiplayer moves | Implemented: the host resolves every client's submitted orders for its own civilisation in one turn, so moves and city production land together. |
 | 16 | Sort supported units | Implemented with workers first, then combat units by domain/defense/attack, then remaining types. |
 | 17 | Transfer Engineer work and reset coworker | Implemented in terrain-improvement orders. |
 | 18 | Continue Go To through legal ZOC movement | Implemented: Go To continues while the next step remains legal under Civ II ZOC rules. |
@@ -40,18 +40,18 @@ by `ASSET-PROVENANCE.md`, not by this compatibility matrix.
 | 23 | City-window attitude indication | Implemented: the Citizens caption follows the original neutral, disorder-red, and celebration-yellow states. |
 | 24 | Radio-button hotkeys | Implemented using each option's first letter, in addition to arrows and Space. |
 | 25 | Ctrl-hover quick info | Implemented for terrain, cities, and units. |
-| 26 | Vertically resizable advisors/lists | Lists resize and scroll; interactive advisor-height resizing remains. |
+| 26 | Vertically resizable advisors/lists | Implemented: lists resize and scroll, and `DynamicSizingDialog.ManualHeight` lets the player drag a corner to set advisor/dialog height, clamped between one scrollable row and the screen. |
 | 27 | Larger advisor drag area | Native headers already provide full-width draggable areas. |
 | 28 | Improved unit-list scrolling/navigation | Implemented in the shared list control with wheel, arrows, Home/End, and Page Up/Down. |
 | 29 | Cancel/Escape in Change Production | Implemented by the modal production dialog. |
 | 30 | Production shield cost and maintenance | Implemented, including scenario shield-row size. |
-| 31 | Enhanced City Status advisor | Partially implemented: city total, additional resource data, wonder coloring, accurate costs, and changing what a city is producing from the advisor are present; sortable columns remain. |
+| 31 | Enhanced City Status advisor | Implemented: city total, additional resource data, wonder coloring, accurate costs, changing what a city is producing from the advisor, and sortable columns — click a header to sort by it, click again to reverse. |
 | 32 | Mass specialist changes | Implemented: Shift+wheel and Shift+click change every specialist. Specialist types and their output now survive saves. |
-| 33 | Suppress simple popups into map overlay | Pending a native notification overlay and configurable classification. |
+| 33 | Suppress simple popups into map overlay | Implemented: simple popups are drawn as a timed, self-dismissing map-corner overlay with no modal input grab, toggled from Advanced Settings. |
 | 34 | Correct proprietary portrait/throne DLLs | Not applicable and intentionally not distributed; rhYciv uses replacement FOSS art. |
 | 35 | Runtime color correction | Implemented with a full-window shader and persistent brightness, saturation, and gamma controls. |
 | 36 | Shift+right-click mass move | Implemented for eligible units of the active unit's type. |
-| 37 | Foreign Minister gold display | Pending the completed native Foreign Minister screen. |
+| 37 | Foreign Minister gold display | Implemented: the Foreign Minister's one-per-civilisation line carries each civilisation's treasury, formatted by the engine. |
 | 38 | Alternate Arrange Windows layouts | Native replacement: the single Raylib window responds to arbitrary window sizes and panel layouts. |
 | 39 | Unit and city-trade PathLines | Implemented: Shift-hover previews unit movement; with a city selected it previews candidate road paths, and hovering that city draws its active trade routes. |
 | 40 | Dye/copper demand bug fix | Native by construction: managed demand data is initialized deterministically, so the executable garbage-value bug cannot occur; broader formula parity is tracked separately. |
@@ -70,5 +70,6 @@ by `ASSET-PROVENANCE.md`, not by this compatibility matrix.
 
 ## Remaining compatibility work
 
-The incomplete applicable items are 14–15, 26, 31, 33, and 37.
-They should remain visible in the GitHub UI-additions tracking issue until each row is verified in a running game.
+No applicable item is incomplete: 14–15, 26, 31, 33 and 37 are implemented and covered by tests, and the
+rest are native by construction or not applicable to a native 64-bit .NET build. Broader parity work that is
+not part of this patch (formula parity, diplomacy/attitude parity) is tracked separately.

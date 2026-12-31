@@ -317,10 +317,21 @@ Continue
 Our %STRING0 await your direction.
 @FINDCITY
 @title=Find City
-@width=320
+@width=640
 @button=Ok
 @button=Cancel
 Which city?
+@MULTIPLAYER
+@title=Play Against Someone Else
+@width=520
+@button=Ok
+@button=Cancel
+The host keeps the true game and resolves every turn; a joiner takes the host's game as it stands and sends its orders each turn. Choose how you will connect, and give the address and port.
+@FAILEDTOJOINMULTIPLAYER
+@title=Could Not Join
+@width=420
+@button=Ok
+%STRING0 did not answer: %STRING1
 @SAVEOVERWRITE
 @title=Overwrite the Chronicle?
 @width=360

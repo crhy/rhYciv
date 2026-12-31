@@ -144,6 +144,13 @@ public class GameScreen : BaseScreen
     public IGameMode Moving { get; }
     public IGameMode ViewPiece { get; }
 
+    /// <summary>
+    /// The native multiplayer session this screen is playing under, if any: a host
+    /// keeps the true game and resolves turns, a client sends orders and lives on
+    /// the states the host sends back. End Turn follows it when set.
+    /// </summary>
+    public RhyCiv.Engine.Multiplayer.IMultiplayerSession? Session { get; set; }
+
     private const int MiniMapNormalWidth = 262;
     private const int MiniMapGlobeWidth = 134;
     private const int MiniMapGlobeHeight = 142;
