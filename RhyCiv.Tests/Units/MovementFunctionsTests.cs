@@ -539,6 +539,32 @@ public class MovementFunctionsTests
     }
 
     [Fact]
+    public void MoveC2_UnitInItsOwnCity_WalksOutThroughTheEnemyZone()
+    {
+        // Arrange — the same three squares as the test above, taken the way the
+        // player takes them: an arrow key or a click on the map runs MoveC2, not
+        // Moveto, so the committed move is only pinned once this path is covered.
+        var (cityTile, _, exitTile) = CityExitSetup();
+        PlaceCity(cityTile, _civ);
+        var unit = CreateTestUnit(UnitGas.Ground, _civ);
+        unit.CurrentLocation = cityTile;
+        unit.X = cityTile.X;
+        unit.Y = cityTile.Y;
+        var player = (MockPlayer)_game.Players[0];
+        player.ActiveUnit = unit;
+
+        Assert.True(MovementFunctions.IsNextToEnemy(cityTile, _civ, UnitGas.Ground));
+        Assert.True(MovementFunctions.IsNextToEnemy(exitTile, _civ, UnitGas.Ground));
+
+        // Act
+        MovementFunctions.MoveC2(_game, unit, exitTile.X - unit.X, exitTile.Y - unit.Y);
+
+        // Assert
+        Assert.Equal(exitTile, unit.CurrentLocation);
+        Assert.False(player.MoveBlockedCalled);
+    }
+
+    [Fact]
     public void Moveto_UnitOnGroundWithNoCity_IsStillBlockedByEnemyZoc()
     {
         // Arrange — the same three squares, only nothing has founded a city.

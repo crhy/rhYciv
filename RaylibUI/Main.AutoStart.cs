@@ -189,6 +189,19 @@ namespace RaylibUI
                 RunCityFoundingHarness(game, cityScreen, wanted);
             }
 
+            // RHYCIV_TEST_CITY_EXIT=1 stands a unit of the player's in one of its
+            // cities with a rival's land unit next door, so #159 - a unit leaving a
+            // city may go to any empty tile, regardless of enemy proximity - can be
+            // seen in the real game and photographed, not only in a unit test.
+            // RHYCIV_TEST_CITY_EXIT_MOVE=1 takes the step; without it the unit is
+            // left standing in the city beside the enemy, which is the frame to
+            // compare the walked-out one against.
+            var cityExitValue = Environment.GetEnvironmentVariable("RHYCIV_TEST_CITY_EXIT");
+            if (!string.IsNullOrWhiteSpace(cityExitValue) && _activeScreen is RunGame.GameScreen exitScreen)
+            {
+                RunCityExitHarness(game, exitScreen);
+            }
+
             // RHYCIV_TEST_DIPLOMACY=1 meets every civilisation and opens the
             // Foreign Ministry, so the parley and its portrait can be looked at
             // without playing until somebody walks into somebody.
@@ -579,6 +592,136 @@ namespace RaylibUI
             }
 
             Schedule(sweep, TimeSpan.FromSeconds(2), Step);
+        }
+
+        /// <summary>
+        /// Sets up the #159 position - one of the player's cities, one of its own
+        /// land units standing in it, and a rival's land unit on a square beside
+        /// it - and reports whether the zone of control holds the unit in place.
+        /// </summary>
+        /// <remarks>
+        /// The rival's unit is parked on a square that touches the city, and the
+        /// square walked to is chosen so that it touches the rival too: that is the
+        /// pair of squares the zone rule used to refuse, and the only way to see
+        /// the rule working is to watch a unit cross it.
+        /// </remarks>
+        private static void RunCityExitHarness(Game game, RunGame.GameScreen screen)
+        {
+            var civ = game.GetPlayerCiv;
+            var map = game.Maps[0];
+            var squares = map.Tile.Cast<Model.Core.Mapping.Tile>().Where(t => t != null).ToList();
+
+            // An inland site, so the city has land on every side: a coastal city
+            // offers two squares and the pair the zone rule refuses needs two
+            // neighbours that touch each other.
+            var site = squares
+                .Where(t => t.Type != Model.Core.Mapping.TerrainType.Ocean && !t.Terrain.Impassable &&
+                            t.CityHere == null && !t.Neighbours().Any(n => n.IsCityPresent))
+                .OrderByDescending(t => t.Neighbours()
+                    .Count(n => n.Type != Model.Core.Mapping.TerrainType.Ocean && !n.Terrain.Impassable))
+                .First();
+
+            var settler = civ.Units.FirstOrDefault(u => !u.Dead);
+            if (settler == null)
+            {
+                Console.WriteLine("city-exit: no unit to found a city with");
+                return;
+            }
+
+            settler.X = site.X;
+            settler.Y = site.Y;
+            settler.CurrentLocation = site;
+
+            var city = RhyCiv.Engine.UnitActions.CityActions.BuildCity(settler, game,
+                RhyCiv.Engine.UnitActions.CityActions.GetCityName(civ, game));
+            var cityTile = city.Location;
+            cityTile.SetVisible(civ.Id);
+            cityTile.UpdatePlayer(civ.Id);
+            Console.WriteLine($"city-exit: city '{city.Name}' at {cityTile.X},{cityTile.Y}");
+
+            var unit = civ.Units.FirstOrDefault(u => !u.Dead && u != settler &&
+                                                    u.Domain == RhyCiv.Engine.Enums.UnitGas.Ground);
+            if (unit == null)
+            {
+                Console.WriteLine("city-exit: no land unit of the player's left");
+                return;
+            }
+
+            unit.X = cityTile.X;
+            unit.Y = cityTile.Y;
+            unit.CurrentLocation = cityTile;
+            Console.WriteLine($"city-exit: '{unit.Name}' standing in the city at {cityTile.X},{cityTile.Y}");
+
+            var rival = game.AllCivilizations.FirstOrDefault(c =>
+                c != civ && c.PlayerType != Model.Core.PlayerType.Barbarians &&
+                c.Units.Any(u => !u.Dead && u.Domain == RhyCiv.Engine.Enums.UnitGas.Ground));
+            var enemy = rival?.Units.FirstOrDefault(u =>
+                !u.Dead && u.Domain == RhyCiv.Engine.Enums.UnitGas.Ground);
+            if (enemy == null)
+            {
+                Console.WriteLine("city-exit: no rival land unit to stand beside the city");
+                return;
+            }
+
+            var ground = RhyCiv.Engine.Enums.UnitGas.Ground;
+            var around = cityTile.Neighbours()
+                .Where(t => t.Type != Model.Core.Mapping.TerrainType.Ocean && !t.Terrain.Impassable)
+                .ToList();
+            var rivalTile = around.FirstOrDefault(t => !t.IsUnitPresent);
+            if (rivalTile == null)
+            {
+                Console.WriteLine("city-exit: no empty square beside the city for the rival");
+                return;
+            }
+
+            enemy.X = rivalTile.X;
+            enemy.Y = rivalTile.Y;
+            enemy.CurrentLocation = rivalTile;
+            rivalTile.SetVisible(civ.Id);
+
+            // The zone rule is same-domain and internal to the engine, so the frame
+            // reports it the way the map shows it: a rival land unit touching the
+            // square.
+            bool UnderRivalZone(Model.Core.Mapping.Tile tile) =>
+                tile.Neighbours().Any(n => n.UnitsHere.Any(u => u == enemy && u.Domain == ground));
+
+            Console.WriteLine($"city-exit: '{enemy.Name}' of {rival!.TribeName} on {rivalTile.X},{rivalTile.Y}; " +
+                              $"the city is covered by its zone={UnderRivalZone(cityTile)}");
+            Console.WriteLine("city-exit: squares around the city: " +
+                              string.Join(", ", around.Select(t =>
+                                  $"{t.X},{t.Y}={t.Type}{(t == rivalTile ? " (rival)" : "")}")));
+
+            var offered = RhyCiv.Engine.UnitActions.MovementFunctions
+                .GetPossibleMoves(cityTile, unit).ToList();
+            Console.WriteLine("city-exit: offered moves from the city: " +
+                              string.Join(", ", offered.Select(t => $"{t.X},{t.Y}")));
+
+            // The square the zone rule used to refuse: a square beside the city that
+            // the rival's zone covers as well, so both ends of the move are held.
+            var destination = around.FirstOrDefault(t => t != rivalTile && !t.IsUnitPresent && UnderRivalZone(t));
+            if (destination == null)
+            {
+                Console.WriteLine("city-exit: no square beside the city that the rival's zone also covers");
+                return;
+            }
+
+            Console.WriteLine($"city-exit: walking to {destination.X},{destination.Y}, " +
+                              $"offered by the move list={offered.Contains(destination)}");
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RHYCIV_TEST_CITY_EXIT_MOVE")))
+            {
+                Console.WriteLine("city-exit: not walking (set RHYCIV_TEST_CITY_EXIT_MOVE=1 to take the step)");
+                return;
+            }
+
+            RhyCiv.Engine.UnitActions.MovementFunctions.MoveC2(game, unit,
+                destination.X - unit.X, destination.Y - unit.Y);
+            Console.WriteLine($"city-exit: walked to {unit.CurrentLocation?.X},{unit.CurrentLocation?.Y} " +
+                              $"(wanted {destination.X},{destination.Y}) " +
+                              $"{(unit.CurrentLocation == destination ? "OK" : "BLOCKED")}");
+
+            screen.SetViewAnchor(cityTile);
+            screen.MapControl.ForceRedraw = true;
         }
 
         /// <summary>
