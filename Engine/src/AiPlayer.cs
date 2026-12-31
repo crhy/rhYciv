@@ -1045,6 +1045,23 @@ namespace RhyCiv.Engine
                         DiplomacyFunctions.AdjustAttitude(Civilization, from, 15);
                     });
                     break;
+                case DiplomacyProposals.DemandTribute:
+                    // A court that fears or dislikes the demander pays a tenth of its
+                    // treasury; tribute paid by either side restarts a cease-fire's count.
+                    Answer(from, DiplomacyFunctions.Proposal.DemandTribute, () =>
+                        DiplomacyFunctions.DemandTribute(game, from, Civilization));
+                    break;
+                case DiplomacyProposals.DemandHelp:
+                    // An ally sends a fifth of its treasury when it thinks well enough
+                    // of the demander to trade knowledge.
+                    Answer(from, DiplomacyFunctions.Proposal.DemandHelp, () =>
+                        DiplomacyFunctions.DemandHelp(from, Civilization));
+                    break;
+                case DiplomacyProposals.Apologize:
+                    // An apology is always heard: it mends the attitude of the one
+                    // injured, and costs nothing to offer.
+                    DiplomacyFunctions.OfferApology(from, Civilization);
+                    break;
             }
         }
 

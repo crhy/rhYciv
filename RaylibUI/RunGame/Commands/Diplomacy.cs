@@ -215,6 +215,18 @@ public class Diplomacy(GameScreen gameScreen) : IGameCommand
             buttons.Add(WorldMapsButton);
         }
 
+        // Civ II's threats (#174): demand gold from a court that fears or dislikes us,
+        // call on an ally for help, and offer an apology after an injury.
+        buttons.Add(DemandTributeButton);
+        if (proposals.Contains(DiplomacyFunctions.Proposal.DemandHelp))
+        {
+            buttons.Add(DemandHelpButton);
+        }
+        if (proposals.Contains(DiplomacyFunctions.Proposal.Apologize))
+        {
+            buttons.Add(ApologizeButton);
+        }
+
         buttons.Add(Farewell);
 
         Step("DIPLOMACYMENU", (button, _, _, _) =>
@@ -232,6 +244,15 @@ public class Diplomacy(GameScreen gameScreen) : IGameCommand
                     break;
                 case ExchangeKnowledgeButton:
                     gameScreen.QueueAfterCurrentPopup(() => ExchangeKnowledge(other));
+                    break;
+                case DemandTributeButton:
+                    gameScreen.QueueAfterCurrentPopup(() => DemandTribute(other));
+                    break;
+                case DemandHelpButton:
+                    gameScreen.QueueAfterCurrentPopup(() => DemandHelp(other));
+                    break;
+                case ApologizeButton:
+                    gameScreen.QueueAfterCurrentPopup(() => OfferApology(other));
                     break;
                 case BreakAllianceButton:
                 case DeclareWarButton:
@@ -307,6 +328,9 @@ public class Diplomacy(GameScreen gameScreen) : IGameCommand
     private const string GiftTechButton = "Knowledge";
     private const string WorldMapsButton = "World Maps";
     private const string ExchangeKnowledgeButton = "Exchange Knowledge";
+    private const string DemandTributeButton = "Demand Tribute";
+    private const string DemandHelpButton = "Demand Help";
+    private const string ApologizeButton = "Offer Apology";
     private const string NeverMind = "Never Mind";
 
     /// <summary>The one line of context the parley opens with.</summary>
@@ -360,6 +384,73 @@ public class Diplomacy(GameScreen gameScreen) : IGameCommand
 
         SessionLog.Record($"proposed {kind} to {other.TribeName}: {(accepted ? "accepted" : "refused")}");
         Step(accepted ? "PARLEYACCEPT2" : "PARLEYNOTHANKS", (_, _, _, _) => { });
+        ReturnToAudience(other);
+        gameScreen.StatusPanel.Update();
+    }
+
+    /// <summary>
+    /// Gold demanded from a court that fears or dislikes us. They pay if they are the
+    /// weaker power or cool enough to buy peace. A refusal from a stronger court is
+    /// them pressing us from weakness (OVERABARREL); any other refusal is the offer
+    /// dismissed as unworthy (WORTHLESS).
+    /// </summary>
+    private void DemandTribute(Civilization other)
+    {
+        var us = gameScreen.Player.Civilization;
+        var before = other.Money;
+        gameScreen.Game.Players[other.Id].ProposalReceived(us,
+            new DiplomaticProposal { Kind = DiplomacyProposals.DemandTribute });
+        var paid = before - other.Money;
+
+        SessionLog.Record($"demanded tribute from {other.TribeName}: " +
+                          $"{(paid > 0 ? $"they paid {paid}" : "refused")}");
+        var dialog = paid > 0
+            ? "PARLEYACCEPT2"
+            : DiplomacyFunctions.WeakerThan(us, other) ? "OVERABARREL" : "WORTHLESS";
+        Step(dialog, (_, _, _, _) => { });
+        ReturnToAudience(other);
+        gameScreen.StatusPanel.Update();
+    }
+
+    /// <summary>
+    /// Material or military help called on an ally. They send gold if they think well
+    /// of us; a refusal is the offer dismissed.
+    /// </summary>
+    private void DemandHelp(Civilization other)
+    {
+        var us = gameScreen.Player.Civilization;
+        Step("DEMANDHELP", (button, _, _, _) =>
+        {
+            if (button != Labels.Ok)
+            {
+                ReturnToAudience(other);
+                return;
+            }
+
+            var before = other.Money;
+            gameScreen.Game.Players[other.Id].ProposalReceived(us,
+                new DiplomaticProposal { Kind = DiplomacyProposals.DemandHelp });
+            var sent = before - other.Money;
+
+            SessionLog.Record($"demanded help from {other.TribeName}: " +
+                              $"{(sent > 0 ? $"they sent {sent}" : "refused")}");
+            Step(sent > 0 ? "PARLEYACCEPT2" : "WORTHLESS", (_, _, _, _) => { });
+            ReturnToAudience(other);
+            gameScreen.StatusPanel.Update();
+        }, replaceStrings: [other.TribeName]);
+    }
+
+    /// <summary>
+    /// An apology offered after an injury. It mends the attitude of the one injured:
+    /// words cannot undo an injury, but they can decide whether it becomes a feud.
+    /// </summary>
+    private void OfferApology(Civilization other)
+    {
+        var us = gameScreen.Player.Civilization;
+        Step("APOLOGIZE", (_, _, _, _) => { }, replaceStrings: [other.TribeName]);
+        gameScreen.Game.Players[other.Id].ProposalReceived(us,
+            new DiplomaticProposal { Kind = DiplomacyProposals.Apologize });
+        SessionLog.Record($"apologised to {other.TribeName}");
         ReturnToAudience(other);
         gameScreen.StatusPanel.Update();
     }

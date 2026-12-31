@@ -307,6 +307,51 @@ public static class DiplomacyFunctions
         AdjustAttitude(b, a, 15);
     }
 
+    /// <summary>
+    /// Gold demanded from a court that fears or dislikes the demander. The receiver
+    /// pays a tenth of its treasury, and tribute paid by either side restarts a
+    /// cease-fire's count (docs/CIV2-RULES-RESEARCH.md). Returns what was paid.
+    /// </summary>
+    public static int DemandTribute(IGame game, Civilization proposer, Civilization receiver)
+    {
+        var paid = Math.Min(receiver.Money, Math.Max(1, receiver.Money / 10));
+        receiver.Money -= paid;
+        proposer.Money += paid;
+        AdjustAttitude(receiver, proposer, 5);
+        // Tribute paid by either side restarts a cease-fire's count; RenewCeaseFire
+        // does nothing when there is no cease-fire to renew.
+        RenewCeaseFire(game, proposer, receiver);
+        return paid;
+    }
+
+    /// <summary>
+    /// Material or military help called on an ally. The ally sends a fifth of its
+    /// treasury. Returns what was sent.
+    /// </summary>
+    public static int DemandHelp(Civilization demander, Civilization ally)
+    {
+        var sent = Math.Min(ally.Money, Math.Max(1, ally.Money / 5));
+        ally.Money -= sent;
+        demander.Money += sent;
+        AdjustAttitude(ally, demander, 5);
+        return sent;
+    }
+
+    /// <summary>
+    /// An apology offered after an injury. Words cannot undo an injury, but they can
+    /// decide whether it becomes a feud: the one injured thinks better of the
+    /// apologiser, and the apologiser thinks better of them.
+    /// </summary>
+    public static void OfferApology(Civilization us, Civilization them)
+    {
+        AdjustAttitude(them, us, 15);
+        AdjustAttitude(us, them, 5);
+    }
+
+    /// <summary>Whether one civilisation is the weaker power against another.</summary>
+    public static bool WeakerThan(Civilization civ, Civilization other) =>
+        RelativeStrength(civ, other) < 1.0;
+
     private static void SetTreaty(Civilization a, Civilization b, bool ceaseFire, bool peace, bool alliance)
     {
         foreach (var (from, to) in new[] { (a, b), (b, a) })
@@ -432,6 +477,18 @@ public static class DiplomacyFunctions
             yield return Proposal.DeclareWar;
         }
 
+        // Civ II's threats: gold demanded from a court that fears or dislikes us,
+        // help called on an ally, and an apology offered after an injury (#174).
+        yield return Proposal.DemandTribute;
+        if (relation.Alliance)
+        {
+            yield return Proposal.DemandHelp;
+        }
+        if (relation.War)
+        {
+            yield return Proposal.Apologize;
+        }
+
         yield return Proposal.GiveGold;
         yield return Proposal.GiveTechnology;
 
@@ -479,6 +536,16 @@ public static class DiplomacyFunctions
             }
 
             yield return Proposal.DeclareWar;
+        }
+
+        yield return Proposal.DemandTribute;
+        if (relation.Alliance)
+        {
+            yield return Proposal.DemandHelp;
+        }
+        if (relation.War)
+        {
+            yield return Proposal.Apologize;
         }
 
         yield return Proposal.GiveGold;
@@ -905,6 +972,12 @@ public static class DiplomacyFunctions
             Proposal.Alliance => attitude >= AllianceAttitude,
             Proposal.ShareWorldMaps => attitude >= WorldMapTradeAttitude,
             Proposal.ExchangeKnowledge => attitude >= ExchangeAttitude,
+            // A court pays tribute when it is the weaker power, or when it dislikes
+            // the demander enough to buy peace; an ally sends help when it thinks at
+            // least well enough of the demander to trade knowledge; an apology is
+            // always heard, costing nothing.
+            Proposal.DemandTribute => standing < 1.0 || attitude < NeutralAttitude,
+            Proposal.DemandHelp => attitude >= ExchangeAttitude,
             _ => true
         };
     }
@@ -937,6 +1010,15 @@ public static class DiplomacyFunctions
         GiveGold,
         GiveTechnology,
         ShareWorldMaps,
-        ExchangeKnowledge
+        ExchangeKnowledge,
+
+        /// <summary>Gold demanded from a court that fears or dislikes the demander.</summary>
+        DemandTribute,
+
+        /// <summary>Help called on an ally.</summary>
+        DemandHelp,
+
+        /// <summary>An apology offered after an injury.</summary>
+        Apologize
     }
 }

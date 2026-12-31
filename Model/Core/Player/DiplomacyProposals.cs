@@ -24,4 +24,22 @@ public static class DiplomacyProposals
     /// -- "wish to offer you a gift" and "ask to exchange knowledge".
     /// </summary>
     public const string ExchangeKnowledge = "EXCHTECHNOLOGY";
+
+    /// <summary>
+    /// Gold demanded from a court that fears or dislikes the demander. Civ II's
+    /// threats: the receiver pays if it is weaker, or cool enough to buy peace.
+    /// </summary>
+    public const string DemandTribute = "DEMANDTRIBUTE";
+
+    /// <summary>
+    /// Material or military help called on an ally. Civ II's "Demand Allied
+    /// Assistance": the ally sends gold if it thinks well of the demander.
+    /// </summary>
+    public const string DemandHelp = "DEMANDHELP";
+
+    /// <summary>
+    /// An apology offered after an injury, to decide whether the injury becomes a
+    /// feud. Civ II's "Offer an Apology": it mends the attitude of the one injured.
+    /// </summary>
+    public const string Apologize = "APOLOGIZE";
 }

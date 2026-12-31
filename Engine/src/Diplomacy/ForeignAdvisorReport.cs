@@ -215,6 +215,9 @@ public static class ForeignAdvisorReport
         DiplomacyFunctions.Proposal.Alliance => "alliance",
         DiplomacyFunctions.Proposal.DeclareWar => "war",
         DiplomacyFunctions.Proposal.GiveGold => "gold",
+        DiplomacyFunctions.Proposal.DemandTribute => "tribute",
+        DiplomacyFunctions.Proposal.DemandHelp => "help",
+        DiplomacyFunctions.Proposal.Apologize => "apology",
         _ => "knowledge"
     };
 }
