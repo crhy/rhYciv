@@ -140,6 +140,69 @@ public class TradeRouteValueTests
             "A commodity with no destination is still a recorded route; only the zero pair marks a slot empty.");
     }
 
+    [Fact]
+    public void ARoadOnOneEndOfAnOwnRoutePaysThatEndMore()
+    {
+        var world = World();
+        var cardiff = CityAt(world.Map, world.Us, "Cardiff", 6, 14, island: 1, trade: 11);
+        var carmarthen = CityAt(world.Map, world.Us, "Carmarthen", 20, 14, island: 1, trade: 14);
+
+        // Carmarthen roaded its own square toward Cardiff; Cardiff did not. This is
+        // the shape of the issue's +1/+2: the same pair of cities, one roaded end.
+        carmarthen.Location.Improvements.Add(new ConstructedImprovement
+        {
+            Improvement = ImprovementTypes.Road,
+            Level = 0
+        });
+
+        // Cardiff's end runs over roadless squares: k is 1, (11 + 14 + 4)/16 = 1.
+        AssertArrows(1, CaravanActions.RouteValue(cardiff, carmarthen),
+            "Cardiff's end has no road along its side of the route, so k is 1 and the route pays (11 + 14 + 4)/16 = 1.");
+        // Carmarthen's end runs over its own roaded square: k is 1.5, 1.5 * 29 / 16 = 2.
+        AssertArrows(2, CaravanActions.RouteValue(carmarthen, cardiff),
+            "Carmarthen's end has a road along the route, so k is 1.5 and the route pays 1.5(11 + 14 + 4)/16 = 2 -- the +2 Civ II showed on Carmarthen's screen.");
+    }
+
+    [Fact]
+    public void ARailroadAlongAnOwnRouteDoublesTheFigure()
+    {
+        var world = World();
+        var cardiff = CityAt(world.Map, world.Us, "Cardiff", 6, 14, island: 1, trade: 11);
+        var carmarthen = CityAt(world.Map, world.Us, "Carmarthen", 20, 14, island: 1, trade: 14);
+
+        cardiff.Location.Improvements.Add(new ConstructedImprovement
+        {
+            Improvement = ImprovementTypes.Road,
+            Level = 1
+        });
+
+        // Cardiff's end is railroaded: k is 2, 2 * 29 / 16 = 3. Carmarthen's end is not.
+        AssertArrows(3, CaravanActions.RouteValue(cardiff, carmarthen),
+            "A railroad along the route makes k 2, so the railroaded end pays 2(11 + 14 + 4)/16 = 3.");
+        AssertArrows(1, CaravanActions.RouteValue(carmarthen, cardiff),
+            "The other end has no railroad along its side, so k stays 1 and it pays (11 + 14 + 4)/16 = 1.");
+    }
+
+    [Fact]
+    public void ARoadAlongTheMiddleOfAnOwnRouteRaisesBothEndsEqually()
+    {
+        var world = World();
+        var cardiff = CityAt(world.Map, world.Us, "Cardiff", 6, 14, island: 1, trade: 11);
+        var carmarthen = CityAt(world.Map, world.Us, "Carmarthen", 20, 14, island: 1, trade: 14);
+
+        // A road on a square both ends run over raises both ends by the same k.
+        world.Map.Tile[13, 14].Improvements.Add(new ConstructedImprovement
+        {
+            Improvement = ImprovementTypes.Road,
+            Level = 0
+        });
+
+        AssertArrows(2, CaravanActions.RouteValue(cardiff, carmarthen),
+            "A road along the middle of the route is on both ends' paths, so both pay 1.5(11 + 14 + 4)/16 = 2.");
+        AssertArrows(2, CaravanActions.RouteValue(carmarthen, cardiff),
+            "The road is on both ends' paths, so neither end is favoured: both pay 2.");
+    }
+
     /// <summary>
     /// Asserts an exact arrow count and names the Civ II rule it pins.
     /// <para>

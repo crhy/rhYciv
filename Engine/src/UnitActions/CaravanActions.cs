@@ -132,7 +132,9 @@ public static class CaravanActions
     /// <c>k(T1 + T2 + 4) / 16</c> between two of your own cities, where T1 and T2
     /// are the two cities' base trade and every division drops its remainder. The
     /// k is a transport modifier -- 1.5 for a road along the route, 2 for a
-    /// railroad -- which this game does not work out yet and so treats as 1.
+    /// railroad -- judged from the city that asks, over the squares the route runs
+    /// out of that city, so the two ends of a route can carry different k when only
+    /// one of them has roaded its side.
     /// </para>
     /// <para>
     /// What was here before was Civilization <em>I</em>'s formula, and not even
@@ -144,11 +146,77 @@ public static class CaravanActions
     /// </remarks>
     public static int RouteValue(City home, City destination)
     {
-        // One division, not two: Civ II's arithmetic drops remainders as it goes,
-        // so halving a halved figure is not the same as dividing by sixteen.
-        var divisor = home.Owner == destination.Owner ? 16 : 8;
+        var sum = home.TileTrade + destination.TileTrade + 4;
 
-        return (home.TileTrade + destination.TileTrade + 4) / divisor;
+        if (home.Owner == destination.Owner)
+        {
+            // k(T1 + T2 + 4) / 16, with k the transport modifier judged from the
+            // city that asks. One division, remainder dropped: halving a halved
+            // figure is not the same as dividing by sixteen.
+            return (int)(TransportModifier(home, destination) * sum / 16);
+        }
+
+        // (T1 + T2 + 4) / 8 for a route to another civilisation, one division.
+        return sum / 8;
+    }
+
+    /// <summary>
+    /// The transport modifier k on the route from one city toward the other: 2 where
+    /// a railroad runs along it, 1.5 where a road does, 1 where neither does. Judged
+    /// from the city that asks, over the squares the route runs out of that city --
+    /// its own square included and the far city's left out -- so the two ends of a
+    /// route can carry different k when only one of them has roaded its side.
+    /// </summary>
+    private static double TransportModifier(City from, City to)
+    {
+        var tiles = TilesToward(from.Location, to.Location).ToArray();
+
+        if (tiles.Any(HasRailroad))
+        {
+            return 2.0;
+        }
+
+        if (tiles.Any(HasRoad))
+        {
+            return 1.5;
+        }
+
+        return 1.0;
+    }
+
+    private static bool HasRailroad(Tile tile) =>
+        tile.Improvements.Any(i => i.Improvement == ImprovementTypes.Road && i.Level >= 1);
+
+    private static bool HasRoad(Tile tile) =>
+        tile.Improvements.Any(i => i.Improvement == ImprovementTypes.Road && i.Level == 0);
+
+    /// <summary>
+    /// The squares a route runs over from one city toward the other: the asking
+    /// city's own square first and the far city's left out, stepped along the
+    /// straight line between them in the doubled columns the map uses.
+    /// </summary>
+    private static IEnumerable<Tile> TilesToward(Tile from, Tile to)
+    {
+        var steps = MapDistance(from, to);
+        if (steps == 0)
+        {
+            yield return from;
+            yield break;
+        }
+
+        for (var step = 0; step < steps; step++)
+        {
+            var fraction = (double)step / steps;
+            var x = (int)Math.Round(from.X + (to.X - from.X) * fraction);
+            var y = (int)Math.Round(from.Y + (to.Y - from.Y) * fraction);
+
+            if (x < 0 || x >= from.Map.XDim || y < 0 || y >= from.Map.YDim)
+            {
+                continue;
+            }
+
+            yield return from.Map.Tile[x, y];
+        }
     }
 
     /// <summary>

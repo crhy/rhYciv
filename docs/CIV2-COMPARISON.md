@@ -28,7 +28,7 @@ looked at.
 | Food produced, eaten, surplus, food box | verified | four cities, three governments |
 | Shields, support, production | verified | four cities |
 | Base trade from squares | verified | Cardiff, Kells, Carmarthen |
-| Trade route: standing bonus | pinned by tests, one gap | formula from two sources + Cardiff; the figure is fixed by `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs`; the +1/+2 asymmetry is still open |
+| Trade route: standing bonus | pinned by tests, one gap | formula from two sources + Cardiff; the figure is fixed by `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs`; `k` is now worked out per city as source (road 1.5 / railroad 2), which reproduces the issue's +1/+2 when one end has roaded its side; the demand-bonus candidate and the per-source reading remain open |
 | Trade route: delivery payment | **unverified** | still Civ I's formula |
 | Corruption | **wrong** | Kells 2 vs 0, Carmarthen 4 vs 1; distance term suspect |
 | Waste | **unverified** | never compared |
@@ -312,16 +312,21 @@ own cities:    k(T1 + T2 + 4) / 16
 where T1 and T2 are the two cities' **base trade** — what their own squares
 produce, before routes and before corruption — every division drops its
 remainder, and k is a transport modifier (1.5 for a road along the route, 2 for a
-railroad) that this game does not work out yet and treats as 1. Distance does not
-enter it.
+railroad), now worked out from the city that asks over the squares the route runs
+out of that city, so the two ends of a route can carry different k when only one
+of them has roaded its side. Distance does not enter it.
 
 The engine's standing value is now pinned by tests in
 `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs`: both ends of the same route
 pay the same figure, the 11-and-14 pair from issue #130 pays 1 between two of your
 own cities and 3 across civilisations, the remainder drops on a single division,
 distance does not enter the figure, and `TradeFromRoutes` adds each route once. Those
-tests pin `k` at 1 as well — they record that the road-or-railroad-along-the-route
-modifier is not modelled, they do not measure it.
+tests pin `k` at 1 for roadless routes. `k` itself is now modelled: a road along
+the route raises it to 1.5 and a railroad to 2, judged from the city that asks, so
+an end that has roaded its side pays more than an end that has not —
+`RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs` pins a road on one end paying 2
+where the other pays 1, a railroad paying 3, and a road on the middle raising both
+equally.
 
 What this game had was `(distance + 10) * (Ta + Tb) / 24`, halved for the same
 continent and again for the same civilisation. That is **Civilization I's**
@@ -394,15 +399,20 @@ one real city in a real position.
    Cardiff demands Gems while Carmarthen does not demand Silk. That suggests the
    demanded commodity raises the standing route and not only the delivery, but the
    source consulted says the opposite, and one observation is not enough to
-   overrule it. **Unresolved; needs either a second source or a second pair of
-   cities to measure.** Both candidate explanations are still unmeasured: the
-   demanded commodity raising the standing route per city, and the transport
-   modifier `k` being evaluated with each city as the source. This game models
-   neither — `RouteValue` is symmetric in the two cities and treats `k` as 1 —
-   and `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs` pins that as the rule
-   until a measurement says otherwise. **A second pair of cities screenshotted
-   in Civ II, each city's base trade read from its Citizens header, is what
-   would settle it.**
+   overrule it. `k` is now modelled and judged from the city that asks: a road
+   along the route raises it to 1.5 and a railroad to 2, so an end that has
+   roaded its side pays more than an end that has not. That reproduces the
+   issue's +1/+2 exactly when Carmarthen has roaded its side of the route and
+   Cardiff has not, and `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs` pins
+   it. Two things remain open. First, whether Civ II's `k` really is
+   per-city-as-source or a symmetric route property — the measurement would say.
+   Second, the demanded-commodity candidate: Carmarthen's route carries Gems and
+   the trailing `+` may mark a demand bonus on top of `k`, which the source
+   denies. **A second pair of cities screenshotted in Civ II, each city's base
+   trade read from its Citizens header and each city's road situation noted, is
+   what would settle it.** The Civ II install and `tradesave.sav` are no longer
+   on this machine (`/media/rhy/data/Gamez/civ2 Plus` is empty), so that
+   measurement is rhY's.
 
 3. **The delivery bonus**, which remains Civ I's and unmeasured.
 
