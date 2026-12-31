@@ -62,6 +62,12 @@ public static class SessionLog
     /// </summary>
     private const int DumpFilesKept = 3;
 
+    /// <summary>
+    /// How many autosaves the no-handler report names. The game keeps three
+    /// slots (LocalPlayer.AutosaveSlots), so this is every autosave that exists.
+    /// </summary>
+    private const int AutosaveFilesListed = 3;
+
     /// <summary>Frames of the faulting thread quoted into the report.</summary>
     private const int MaxReportedFrames = 60;
 
@@ -262,6 +268,7 @@ public static class SessionLog
             .Append(OutputSection(previousOutput))
             .Append(GpuSection(previousOutput))
             .Append(CrashReportSection())
+            .Append(RecoverySection())
             .ToString();
 
         File.WriteAllText(report, body);
@@ -435,6 +442,48 @@ public static class SessionLog
         catch
         {
             return Section("Native crash report", "not captured: the crash report could not be read");
+        }
+    }
+
+    /// <summary>
+    /// Where the player picks the game back up after a fault no handler caught.
+    /// A native crash leaves no managed stack, so the autosaves the game writes
+    /// at the start of each turn are the only game state there is. The session
+    /// record already carries its "autosaved turn N" lines; this names the folder
+    /// and the newest files, so the report ends with a way to continue instead of
+    /// only an account of the death.
+    /// </summary>
+    private static string RecoverySection()
+    {
+        try
+        {
+            var folder = Settings.SaveGameFolder;
+            var autosaves = Directory.GetFiles(folder, "autosave*.sav")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Take(AutosaveFilesListed)
+                .ToArray();
+
+            if (autosaves.Length == 0)
+            {
+                return Section("Picking the game up",
+                    $"not captured: no autosave*.sav in {folder}; the game writes one at the " +
+                    "start of each turn when \"Autosave each turn\" is on");
+            }
+
+            var section = new StringBuilder()
+                .AppendLine()
+                .AppendLine($"Picking the game up: autosaves, newest first, are in {folder}:")
+                .AppendLine();
+            foreach (var path in autosaves)
+            {
+                section.AppendLine($"  {Path.GetFileName(path)}  {File.GetLastWriteTime(path):yyyy-MM-dd HH:mm}");
+            }
+
+            return section.ToString();
+        }
+        catch (Exception error)
+        {
+            return Section("Picking the game up", $"not captured: {error.Message}");
         }
     }
 

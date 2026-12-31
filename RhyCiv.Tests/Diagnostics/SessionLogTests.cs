@@ -1,3 +1,4 @@
+using RhyCiv.Engine;
 using RhyCiv.Engine.Diagnostics;
 
 namespace RhyCiv.Tests.Diagnostics;
@@ -261,6 +262,44 @@ public class SessionLogTests : IDisposable
         var contents = File.ReadAllText(report);
         Assert.Contains("not captured", contents);
         Assert.Contains("something", contents);
+    }
+
+    [Fact]
+    public void ANoHandlerReport_PointsAtTheNewestAutosave()
+    {
+        // The #203 native faults killed the process below every handler, so the
+        // only game state left is the per-turn autosave. The report tells the
+        // player what died; it must also say where they can pick the game back up.
+        var dataFolder = Directory.CreateTempSubdirectory("rhyciv-recovery-").FullName;
+        Settings.DataFolder = () => dataFolder;
+        try
+        {
+            var saves = Path.Combine(dataFolder, "Saves");
+            Directory.CreateDirectory(saves);
+            File.WriteAllText(Path.Combine(saves, "autosave1.sav"), "older");
+            File.WriteAllText(Path.Combine(saves, "autosave2.sav"), "newest");
+            File.WriteAllText(Path.Combine(saves, "autosave3.sav"), "middle");
+            File.SetLastWriteTimeUtc(Path.Combine(saves, "autosave1.sav"),
+                new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
+            File.SetLastWriteTimeUtc(Path.Combine(saves, "autosave3.sav"),
+                new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc));
+            File.SetLastWriteTimeUtc(Path.Combine(saves, "autosave2.sav"),
+                new DateTime(2026, 11, 3, 0, 0, 0, DateTimeKind.Utc));
+
+            SessionLog.Begin("0.0.0-test");
+            SessionLog.Record("autosaved turn 42 to autosave2.sav");
+            var report = SessionLog.Begin("0.0.0-test");
+
+            Assert.NotNull(report);
+            var contents = File.ReadAllText(report);
+            Assert.Contains(saves, contents);            // where the game state is kept
+            Assert.Contains("autosave2.sav", contents);  // the newest one, named
+        }
+        finally
+        {
+            Settings.DataFolder = () => Path.Combine(Path.GetTempPath(), "rhyciv-tests-unset");
+            Directory.Delete(dataFolder, recursive: true);
+        }
     }
 
     [Fact]
