@@ -145,11 +145,12 @@ public static class Helpers
                         throw new FileNotFoundException("Bundled bold Liberation Serif font was not found.");
 
         // The interface chrome -- menus, dialogs, buttons and labels -- is drawn at
-        // the small legible sizes, so its atlas is baked at the size it is actually
-        // drawn at rather than a 96-pixel face scaled down to a smear of hairlines
-        // (crhy/rhYciv#66). Sans by default; the serif "Classic" option is kept for
-        // anybody who wants the original look back.
-        Fonts.SetArial(Font.LoadEx(serif ? serifRegular : sans, FontPlan.AtlasSizeFor(20), codepoints));
+        // the small legible sizes, so the sans atlas is baked at a size close to
+        // them (the map-label size, the largest sans text) rather than a 96-pixel
+        // face scaled down to a smear of hairlines (crhy/rhYciv#66). Sans by
+        // default; the serif "Classic" option is kept for anybody who wants the
+        // original look back.
+        Fonts.SetArial(Font.LoadEx(serif ? serifRegular : sans, FontPlan.SansAtlasSize, codepoints));
 
         // Headings are drawn larger. In the classic look they carry the serif bold;
         // otherwise they use the same sans as the body, since no separate bold sans

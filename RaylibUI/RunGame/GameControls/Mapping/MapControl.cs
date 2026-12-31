@@ -381,7 +381,7 @@ public class MapControl : BaseControl
     // reported as unreadable (#38); the width fit replaces that tug-of-war with a
     // proportion, and the zoom cap still keeps close zoom from magnifying the
     // preferred size.
-    private const int CityNameFontBase = 24;
+    internal const int CityNameFontBase = 24;
     private const int CitySizeFontBase = 19;
     private const int MapLabelZoomCap = 2;
 

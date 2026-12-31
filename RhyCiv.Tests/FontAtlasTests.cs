@@ -1,4 +1,5 @@
 using RaylibUI;
+using RaylibUI.RunGame.GameControls.Mapping;
 using RhyCiv.Engine;
 
 namespace RhyCiv.Tests.Fonts;
@@ -68,5 +69,18 @@ public class FontAtlasTests
         Assert.True(FontPlan.AtlasSizeFor(1) >= TextRendering.MinimumUiFontSize);
         Assert.True(FontPlan.AtlasSizeFor(0) >= TextRendering.MinimumUiFontSize);
         Assert.True(TextRendering.MinimumUiFontSize >= 16);
+    }
+
+    [Fact]
+    public void SansAtlasCoversTheMapLabelDrawSize()
+    {
+        // The shared sans face is baked once and every sans draw size reads from
+        // that one atlas. The map city labels are the largest sans text in the game
+        // (CityNameFontBase, drawn at default zoom); baking the atlas below that
+        // size upscales the labels from a smaller bake and softens them
+        // (crhy/rhYciv#66: clearer text across the whole game, not just the chrome).
+        Assert.True(FontPlan.SansAtlasSize >= MapControl.CityNameFontBase,
+            $"the sans atlas is baked at {FontPlan.SansAtlasSize}px but map labels draw at " +
+            $"{MapControl.CityNameFontBase}px");
     }
 }

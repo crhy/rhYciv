@@ -1,4 +1,5 @@
 using RhyCiv.Engine;
+using RaylibUI.RunGame.GameControls.Mapping;
 
 namespace RaylibUI;
 
@@ -28,4 +29,14 @@ public static class FontPlan
     /// </para>
     /// </summary>
     public static int AtlasSizeFor(int drawSize) => TextRendering.LegibleUiFontSize(drawSize);
+
+    /// <summary>
+    /// The pixel size the shared sans interface atlas is baked at: the size the
+    /// map city labels are drawn at (<see cref="MapControl.CityNameFontBase"/>),
+    /// the largest size any sans text uses. The chrome draws at 14-20, so it
+    /// downscales mildly from this bake, while the labels -- the largest sans text
+    /// in the game -- render at their own size instead of being upscaled from a
+    /// smaller one (crhy/rhYciv#66).
+    /// </summary>
+    public static int SansAtlasSize => AtlasSizeFor(MapControl.CityNameFontBase);
 }
