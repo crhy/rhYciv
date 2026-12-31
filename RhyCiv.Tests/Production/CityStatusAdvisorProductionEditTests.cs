@@ -52,6 +52,26 @@ public class CityStatusAdvisorProductionEditTests
     }
 
     [Fact]
+    public void TheQueuedItemIsPricedInShieldsLikeSaleAndCompletion()
+    {
+        var (rules, city) = ACityAtWork();
+        var allowed = ProductionPossibilities.GetAllowedProductionOrders(city);
+        var next = allowed.First(order => !ReferenceEquals(order, city.ItemInProduction));
+        rules.Cosmic.RowsShieldBox = 12;
+        city.ShieldsProgress = 0;
+
+        Assert.True(FindCity.TryChangeProduction(city, allowed, next, rules));
+
+        var queued = city.ConstructionQueue.Current!;
+        // Sale (GetSaleValue), production completion (GameTurn) and the build-list
+        // turn estimate all price the item in shields, so the queue's total must be
+        // the same figure: the scenario's shield-box row count is the box's display
+        // geometry, not a multiplier on what the item costs.
+        Assert.Equal(next.Cost, queued.TotalCost);
+        Assert.Equal(next.Cost, queued.RemainingCost);
+    }
+
+    [Fact]
     public void AnOrderTheAdvisorDidNotOffer_LeavesTheCitysProjectAlone()
     {
         var (rules, city) = ACityAtWork();

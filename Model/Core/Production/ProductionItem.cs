@@ -16,7 +16,11 @@ public class ProductionItem
     public ProductionItem(IProductionOrder order, int shieldRows, string? tileId = null)
     {
         Order = order;
-        TotalCost = order.Cost * shieldRows;
+        // The rules cost is the shield cost -- the same figure sale (GetSaleValue),
+        // production completion (GameTurn) and the build-list turn estimate use.
+        // The shield box's row count is the box's display geometry, not a
+        // multiplier on what the item costs (rhYciv#6).
+        TotalCost = order.Cost;
         RemainingCost = TotalCost;
         RequiredTileId = tileId;
     }

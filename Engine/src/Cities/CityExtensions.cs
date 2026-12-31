@@ -116,8 +116,14 @@ namespace RhyCiv.Engine
                     corruption *= modifier;
                 }
 
-                //TODO: Trade route to capital
-
+                // Sourced rule (Apolyton 62524, "The courthouse and a road to the
+                // capital"): a road on the path from the city to the capital
+                // multiplies waste by 2/3 and leaves corruption alone. The
+                // courthouse acts first, the road second (rhYciv#6).
+                if (HasRoadToCapital(city))
+                {
+                    waste *= 2d / 3d;
+                }
 
                 city.Waste = (int)Math.Floor(waste);
                 city.Corruption = (int)Math.Floor(corruption);
@@ -256,6 +262,47 @@ namespace RhyCiv.Engine
                     .Min();
 
             return distance;
+        }
+
+        /// <summary>
+        /// Whether a road runs from this city to its civilisation's capital, the
+        /// condition the sourced waste rule (Apolyton 62524) asks for. The road
+        /// must connect the two cities through roaded squares; the city squares
+        /// themselves are the ends of the path and carry no road of their own.
+        /// </summary>
+        private static bool HasRoadToCapital(City city)
+        {
+            var capital = city.Owner.Cities
+                .FirstOrDefault(c => c.ImprovementExists(Effects.Capital));
+            if (capital == null || capital == city)
+            {
+                return false;
+            }
+
+            var target = capital.Location;
+            var visited = new HashSet<Tile> { city.Location };
+            var frontier = new Queue<Tile>();
+            frontier.Enqueue(city.Location);
+
+            while (frontier.Count > 0)
+            {
+                var tile = frontier.Dequeue();
+                foreach (var neighbour in tile.Neighbours())
+                {
+                    if (neighbour == target)
+                    {
+                        return true;
+                    }
+
+                    if (visited.Add(neighbour) &&
+                        neighbour.Improvements.Any(i => i.Improvement == ImprovementTypes.Road))
+                    {
+                        frontier.Enqueue(neighbour);
+                    }
+                }
+            }
+
+            return false;
         }
 
         public static bool SellImprovement(this City city, Improvement improvement)
