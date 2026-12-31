@@ -6,6 +6,7 @@ using RhyCiv.UI.Classic;
 using RhyCiv.Engine;
 using RhyCiv.Engine.Advances;
 using RhyCiv.Engine.NewGame;
+using RhyCiv.Engine.Production;
 using Model.Controls;
 using CivInit = RhyCiv.UI.Classic.Rules.Initialization;
 
@@ -731,6 +732,54 @@ namespace RaylibUI
 
                     openedWindow.ShowChangeProduction();
                     Console.WriteLine("test-city: change production dialog opened");
+                }
+
+                // RHYCIV_TEST_CITY_WONDERS=<rulesId,...> grants those ruleset
+                // improvements to the city, so a wonder's city-screen art can be
+                // looked at without building it.
+                if (Environment.GetEnvironmentVariable("RHYCIV_TEST_CITY_WONDERS") is { } wondersValue)
+                {
+                    foreach (var id in wondersValue.Split(',', StringSplitOptions.TrimEntries
+                                 | StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (int.TryParse(id, out var rulesId) && rulesId >= 0 && rulesId < game.Rules.Improvements.Length)
+                        {
+                            last.AddImprovement(game.Rules.Improvements[rulesId]);
+                            Console.WriteLine($"test-city: granted improvement {rulesId} " +
+                                              $"({game.Rules.Improvements[rulesId].Name})");
+                        }
+                    }
+                }
+
+                // RHYCIV_TEST_CITY_VIEW=1 opens the city's View panorama over the
+                // window -- the screen the View button raises -- so the city's
+                // scenery can be captured headlessly.
+                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RHYCIV_TEST_CITY_VIEW")))
+                {
+                    screen.ShowDialog(new RunGame.GameControls.CityControls.CityView(screen, last));
+                    Console.WriteLine("test-city: city view opened");
+                }
+
+                // RHYCIV_TEST_FINDCITY=1 opens the Find City advisor. With
+                // RHYCIV_TEST_CITY_WONDERS set, the city is put to work on its first
+                // wonder, so the advisor's row carries the gold a wonder gets.
+                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RHYCIV_TEST_FINDCITY")))
+                {
+                    var firstWonder = (Environment.GetEnvironmentVariable("RHYCIV_TEST_CITY_WONDERS") ?? string.Empty)
+                        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                        .Select(id => int.TryParse(id, out var rulesId) ? rulesId : -1)
+                        .FirstOrDefault(id => id >= 0 && id < game.Rules.Improvements.Length);
+
+                    if (firstWonder >= 0)
+                    {
+                        var wonder = game.Rules.Improvements[firstWonder];
+                        last.ItemInProduction =
+                            new BuildingProductionOrder(wonder, 0, game.Rules.FirstWonderIndex);
+                        Console.WriteLine($"test-findcity: city set to work on {wonder.Name}");
+                    }
+
+                    screen.RunCommand(CommandIds.FindCity);
+                    Console.WriteLine("test-findcity: Find City advisor opened");
                 }
             }
 

@@ -3,10 +3,12 @@ using RhyCiv.Engine.Enums;
 using Model;
 using Model.Controls;
 using Model.Images;
+using RaylibUI;
 using Raylib_CSharp.Collision;
 using Raylib_CSharp.Colors;
 using Raylib_CSharp.Interact;
 using Raylib_CSharp.Rendering;
+using Raylib_CSharp.Textures;
 using Raylib_CSharp.Transformations;
 using RaylibUtils;
 using System.Numerics;
@@ -21,6 +23,8 @@ public class CityView : FullscreenView
     private readonly string _backBase;
     private readonly City _city;
     private readonly List<(IImageSource Source, Vector2 Pos)> _drawTiles = [];
+    private readonly Texture2D? _statueTexture;
+    private readonly float _statueScale;
 
     public CityView(GameScreen gameScreen, City city) : base(gameScreen)
     {
@@ -105,8 +109,13 @@ public class CityView : FullscreenView
                 }
             }
 
-            // Statue liberty
-            // TODO: find out where to draw statue of liberty in city view
+            // Statue liberty: the legacy table places it at tile 66 (sea) / 67
+            // (land), rulesId 58, position (0,0) -- the panorama's top-left.
+            if (_city.ImprovementExists(58) && tiles.Count > 67)
+            {
+                var statueTile = _city.IsNextToOcean() ? tiles[66] : tiles[67];
+                _drawTiles.Add(new(statueTile.Source, statueTile.Position));
+            }
 
             // Great wall
             var _id = 45;
@@ -164,6 +173,15 @@ public class CityView : FullscreenView
         }
         _offsetX = (gameScreen.Width - _picWidth) / 2;
         _offsetY = (gameScreen.Height - _picHeight) / 2;
+
+        // The shipped interfaces return no scenery tiles, so the statue has no
+        // tile to draw; fall back to the bundled FOSS painting at the same spot
+        // (the panorama's top-left), scaled to about the Civ II sprite's height.
+        if (tiles.Count == 0 && _city.ImprovementExists(58))
+        {
+            _statueTexture = FossArt.GetTexture("Wonders/statueofliberty.jpg");
+            _statueScale = _picHeight * 0.5f / 1024f;
+        }
     }
 
     public override void OnKeyPress(KeyboardKey key)
@@ -195,6 +213,12 @@ public class CityView : FullscreenView
         {
             Graphics.DrawTextureEx(TextureCache.GetImage(Source), 
                 Pos + new Vector2(_offsetX, _offsetY), 0f, 1f, Color.White);
+        }
+
+        if (_statueTexture is { } statue)
+        {
+            Graphics.DrawTextureEx(statue,
+                new Vector2(_offsetX, _offsetY), 0f, _statueScale, Color.White);
         }
 
         base.Draw(pulse);
