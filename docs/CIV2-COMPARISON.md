@@ -30,7 +30,7 @@ looked at.
 | Base trade from squares | verified | Cardiff, Kells, Carmarthen |
 | Trade route: standing bonus | pinned by tests, one gap | formula from two sources + Cardiff; the figure is fixed by `RhyCiv.Tests/UnitActions/TradeRouteValueTests.cs`; the +1/+2 asymmetry is still open |
 | Trade route: delivery payment | **unverified** | still Civ I's formula |
-| Corruption | **wrong** | Kells 2 vs 0, Carmarthen 4 vs 1; distance term suspect |
+| Corruption | fixed at the measured distance | rhYciv#127: the distance term reads Civ II squares with no map-scale term; the measured Kells/Carmarthen pair agrees on round and flat maps (`Civ2CorruptionMeasureTests`); one position, one government |
 | Waste | **unverified** | never compared |
 | Happiness split and disorder | verified | Kells' Happiness Analysis, after the wonder fix |
 | Martial law, luxuries, difficulty in happiness | **unverified** | only one city, one configuration |
@@ -369,24 +369,7 @@ one real city in a real position.
 
 ### What is left, in order
 
-1. **Corruption.** Kells 2 against 0, Carmarthen 3 against 1, Cardiff 0 against 0.
-   Kells and Carmarthen are the *same* distance from the capital — both four
-   columns and six rows away — so the two games can be compared directly at one
-   distance. Civ II gives Kells, with 10 trade, no corruption at all, and
-   Carmarthen, with 16, exactly one. That brackets Civ II's rate at this distance
-   between 1/16 and 1/10 of trade. This game's rate is about one fifth. Working
-   back through the documented formula, `trade × min(32, distance) × 15/(4+gov) /
-   100`, Civ II is behaving as though the distance were between 3.75 and 6 where
-   this game computes something between 12 and 17.
-
-   The suspect is `CityExtensions.ComputeDistanceFactor`, which measures a
-   straight-line distance on the *stored* column numbers and then multiplies by
-   `Map.ScaleFactor` (`XDim * YDim / 4000`). No source consulted so far has a map
-   scale term in it at all. **Do not change this without a source**: the formula
-   already carries an Apolyton citation and the last person to reason about
-   corruption from first principles here got it wrong.
-
-2. **The asymmetric trade route.** Cardiff's route pays +1 and Carmarthen's pays
+1. **The asymmetric trade route.** Cardiff's route pays +1 and Carmarthen's pays
    +2, from the same pair of cities. The sourced formula is symmetric in T1 and
    T2 and the source states plainly that both cities receive the same amount, so
    something not in it is at work. Carmarthen's line carries a trailing `+` that
@@ -404,7 +387,22 @@ one real city in a real position.
    in Civ II, each city's base trade read from its Citizens header, is what
    would settle it.**
 
-3. **The delivery bonus**, which remains Civ I's and unmeasured.
+2. **The delivery bonus**, which remains Civ I's and unmeasured.
+
+**Corruption was the first item and is fixed** (rhYciv#127). The distance term
+now reads Civ II map squares — `Utilities.DistanceTo` halved, because the stored
+X is doubled — with no map-scale term anywhere, and the difficulty term stays
+zero under Monarchy and Republic as the sources say. On the measured pair the
+figures are Civ II's exactly: Kells, with 10 trade, corrupts to 0, and
+Carmarthen, with 16, to exactly 1, on both round and flat maps.
+`RhyCiv.Tests/Cities/Civ2CorruptionMeasureTests.cs` pins the pair and
+`RhyCiv.Tests/Cities/Civ2CorruptionWasteMatrixTests.cs` pins the TenTen table
+per government. The old reading in this document — "this game computes something
+between 12 and 17 where Civ II behaves as though the distance were between 3.75
+and 6" — described the code before the fix. The current rate at that distance is
+15/8 × 5/100, about 9.4% of trade, inside the bracket Civ II's two cities give
+(1/16 to 1/10). That is one position under one government; other distances
+remain unmeasured, and the formula's shape is still the Apolyton one.
 
 ### Whales were worth a shield and an arrow too little
 
@@ -517,9 +515,16 @@ From Civ II's own mission table (the in-depth guide, Table 1.1):
 Bribing a unit is the one mission either walks away from. This game was spending
 the Diplomat on it as though it had incited a revolt — fixed; it costs a move.
 
-Not yet implemented: a Spy's survival is currently certain rather than a chance,
-and Civ II moves a surviving Spy to the nearest friendly city rather than leaving
-it where it stands.
+What the table has now been implemented for (rhYciv #204): an embassy kills the
+Spy as it kills the Diplomat — the table gives "Killed" for both there — and a
+Spy that survives a job is moved to the nearest friendly city rather than left
+standing in the enemy city. A Spy whose nearest friendly city is the one it has
+just bought, or that has none, stays where it stands. Covered by
+`RhyCiv.Tests/Units/SpyMissionTests.cs`.
+
+Still not implemented: a Spy's survival is certain rather than a chance. The
+table says "may survive" and gives no figure, and no source this repository
+records does either, so the chance is unmeasured and left as it was.
 
 ### Defence strength
 

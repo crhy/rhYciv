@@ -48,6 +48,13 @@ carry a shorter, user-facing summary of each release; this file is the full reco
   base, shore mask and river tile at three scales through the real loader and
   asserts no transparent or semi-transparent pixel survives inside the diamond
   (rhY's 0.2.4 rc1 feedback, 2026-12-09).
+- A Spy's missions now cost what Civ II's mission table says they cost (#204):
+  an embassy kills the Spy as it kills the Diplomat, and a Spy that survives a
+  job is moved to the nearest friendly city instead of being left standing in
+  the enemy city. A Spy whose nearest friendly city is the one it has just
+  bought, or that has none, stays where it stands. The survival chance itself
+  remains certain — the table says "may survive" and gives no figure to measure
+  it against. Covered by RhyCiv.Tests/Units/SpyMissionTests.cs.
 
 ### Happiness
 

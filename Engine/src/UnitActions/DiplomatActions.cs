@@ -123,6 +123,7 @@ namespace RhyCiv.Engine.UnitActions
             }
 
             SpendAgent(game, agent);
+            RelocateSurvivingSpy(game, agent);
             return true;
         }
 
@@ -149,7 +150,10 @@ namespace RhyCiv.Engine.UnitActions
             // met -- no herald, no negotiation, no record (#149, #140).
             Diplomacy.DiplomacyFunctions.MakeContact(game, agent.Owner, city.Owner);
             Diplomacy.DiplomacyFunctions.EstablishEmbassy(agent.Owner, city.Owner);
-            SpendAgent(game, agent);
+            // Civ II's mission table gives "Killed" for an embassy, for a Diplomat
+            // and a Spy alike (docs/CIV2-COMPARISON.md, Table 1.1): opening
+            // relations is not one of the jobs a Spy walks out of.
+            SpendAgent(game, agent, spySurvives: false);
             return true;
         }
 
@@ -157,11 +161,11 @@ namespace RhyCiv.Engine.UnitActions
         /// What a job costs the agent that did it: a Diplomat its life, a Spy a
         /// move. Spending a whole move point rather than the single step the walk in
         /// would have cost is what stops a Spy working through a line of cities in
-        /// one turn.
+        /// one turn. An embassy is the exception — the table kills both agents there.
         /// </summary>
-        private static void SpendAgent(IGame game, Unit agent)
+        private static void SpendAgent(IGame game, Unit agent, bool spySurvives = true)
         {
-            if (IsSpy(agent))
+            if (IsSpy(agent) && spySurvives)
             {
                 SpendMove(game, agent);
                 return;
@@ -169,6 +173,50 @@ namespace RhyCiv.Engine.UnitActions
 
             agent.Dead = true;
             game.Players[agent.Owner.Id].UnitLost(agent, null);
+        }
+
+        /// <summary>
+        /// Civ II moves a surviving Spy to the nearest friendly city rather than
+        /// leaving it where it stands (docs/CIV2-COMPARISON.md, the mission table
+        /// and its note). The Spy is placed in the city; the job has already spent
+        /// its move, so nothing more is charged. A Spy with no friendly city, or one
+        /// whose nearest friendly city is the square it already stands on — the city
+        /// it has just bought, say — stays where it is.
+        /// </summary>
+        private static void RelocateSurvivingSpy(IGame game, Unit spy)
+        {
+            if (!IsSpy(spy) || spy.Dead)
+            {
+                return;
+            }
+
+            var destination = spy.Owner.Cities
+                .Where(city => city.Location != null)
+                .MinBy(city => Utilities.DistanceTo(city.Location, spy.CurrentLocation));
+
+            if (destination?.Location == null || destination.Location == spy.CurrentLocation)
+            {
+                return;
+            }
+
+            var tileFrom = spy.CurrentLocation;
+            spy.PrevXy = [spy.X, spy.Y];
+            spy.X = destination.Location.X;
+            spy.Y = destination.Location.Y;
+            // Assigning the location moves the unit between the tiles' unit lists.
+            spy.CurrentLocation = destination.Location;
+            spy.Order = (int)OrderType.NoOrders;
+
+            destination.Location.SetVisible(spy.Owner.Id);
+            for (var civId = 0; civId < destination.Location.Visibility.Length; civId++)
+            {
+                if (destination.Location.Visibility[civId])
+                {
+                    game.Players[civId].UnitMoved(spy, destination.Location, tileFrom);
+                }
+            }
+
+            game.UpdateTiles(new List<Tile> { tileFrom, destination.Location });
         }
 
         /// <summary>
@@ -212,6 +260,7 @@ namespace RhyCiv.Engine.UnitActions
 
             city.TechnologyStolen = true;
             SpendAgent(game, agent);
+            RelocateSurvivingSpy(game, agent);
             return true;
         }
 
@@ -373,6 +422,7 @@ namespace RhyCiv.Engine.UnitActions
             game.UpdateTilesFor([location], loser.Id);
 
             SpendAgent(game, diplomat);
+            RelocateSurvivingSpy(game, diplomat);
 
             location.SetVisible(buyer.Id);
             game.UpdateTiles(new List<Tile> { location });
